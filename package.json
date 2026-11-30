@@ -7,7 +7,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node --env-file=.env src/index.js",
     "import:imdb": "node --env-file=.env src/importers/imdb/index.js",
-    "db:backup": "node --env-file=.env src/scripts/backup-db.js"
+    "db:backup": "node --env-file=.env src/scripts/backup-db.js",
+    "download:imdb": "node src/importers/imdb/download.js"
   },
   "repository": {
     "type": "git",

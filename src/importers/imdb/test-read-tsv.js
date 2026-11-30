@@ -1,23 +1,34 @@
+import { realpath } from 'node:fs/promises';
+import { join } from 'node:path';
 import { readTsv } from './read-tsv.js';
+import { withLock } from './lock.js';
 
-const files = [
-    'data/title.basics.tsv.gz',
-    'data/title.ratings.tsv.gz',
-    'data/title.akas.tsv.gz',
-];
+await withLock('test-read-tsv', async () => {
+    const snapshotPath = await realpath('data/current');
 
-for (const file of files) {
-    console.log(`\nReading: ${file}`);
+    console.log(`Using IMDb snapshot: ${snapshotPath}`);
 
-    let count = 0;
+    const files = [
+        'title.basics.tsv.gz',
+        'title.ratings.tsv.gz',
+        'title.akas.tsv.gz',
+    ];
 
-    for await (const record of readTsv(file)) {
-        console.log(record);
+    for (const filename of files) {
+        const filePath = join(snapshotPath, filename);
 
-        count++;
+        console.log(`\nReading: ${filePath}`);
 
-        if (count === 5) {
-            break;
+        let count = 0;
+
+        for await (const record of readTsv(filePath)) {
+            console.log(record);
+
+            count++;
+
+            if (count === 5) {
+                break;
+            }
         }
     }
-}
+});
