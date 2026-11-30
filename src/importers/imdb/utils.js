@@ -10,6 +10,6 @@ export function toNullableBoolean(value) {
     return value === '\\N' ? null : value === '1';
 }
 
-export function toArray(value) {
-    return value === '\\N' ? [] : value.split(',');
+export function toArray(value, separator = ',') {
+    return value === '\\N' ? [] : value.split(separator);
 }

@@ -1,18 +1,8 @@
+import { loadTitleIds } from './load-title-ids.js';
 import pool from '../../db.js';
 import { readTsv } from './read-tsv.js';
 
 const BATCH_SIZE = 1000;
-
-async function loadTitleIds() {
-    const result = await pool.query(`
-        SELECT id, imdb_id
-        FROM titles
-    `);
-
-    return new Map(
-        result.rows.map(row => [row.imdb_id, row.id])
-    );
-}
 
 async function saveRatings(batch) {
     const titleIds = [];
