@@ -5,7 +5,8 @@
   "main": "src/index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node --env-file=.env src/index.js"
+    "start": "node --env-file=.env src/index.js",
+    "import:imdb": "node --env-file=.env src/importers/imdb/index.js"
   },
   "repository": {
     "type": "git",
@@ -21,6 +22,7 @@
   "homepage": "https://github.com/kvminski/tv-series-app#readme",
   "private": true,
   "dependencies": {
+    "csv-parse": "^7.0.3",
     "pg": "^8.23.1"
   }
 }
