@@ -1,8 +1,12 @@
-
 import {
     synchronizeEpisodes,
     synchronizeEpisodeRatings,
 } from './synchronize-episodes.js';
+
+import {
+    refreshTitleStatistics,
+} from '../../../statistics/refresh.js';
+
 
 async function synchronizeTitles(client) {
     const inserted = await client.query(`
@@ -85,6 +89,7 @@ async function synchronizeTitles(client) {
     console.log(`Titles deactivated: ${deactivated.rowCount}`);
 }
 
+
 async function synchronizeGenres(client) {
     const inserted = await client.query(`
         INSERT INTO genres (name)
@@ -99,6 +104,7 @@ async function synchronizeGenres(client) {
 
     console.log(`Genres inserted: ${inserted.rowCount}`);
 }
+
 
 async function synchronizeTitleGenres(client) {
     const deleted = await client.query(`
@@ -138,6 +144,7 @@ async function synchronizeTitleGenres(client) {
     console.log(`Title genres deleted: ${deleted.rowCount}`);
     console.log(`Title genres inserted: ${inserted.rowCount}`);
 }
+
 
 async function synchronizeRatings(client) {
     const deleted = await client.query(`
@@ -199,6 +206,7 @@ async function synchronizeRatings(client) {
     console.log(`Ratings inserted: ${inserted.rowCount}`);
     console.log(`Ratings updated: ${updated.rowCount}`);
 }
+
 
 async function synchronizeAliases(client) {
     const deleted = await client.query(`
@@ -285,6 +293,7 @@ async function synchronizeAliases(client) {
     console.log(`Aliases updated: ${updated.rowCount}`);
 }
 
+
 async function analyzeStaging(client) {
     await client.query('ANALYZE staging_titles');
     await client.query('ANALYZE staging_title_genres');
@@ -292,16 +301,27 @@ async function analyzeStaging(client) {
     await client.query('ANALYZE staging_title_aliases');
 }
 
+
 export async function synchronizeStaging(
     client,
-    { includeEpisodes = false } = {}
+    {
+        includeEpisodes = false,
+        refreshStatistics = false
+    } = {}
 ) {
+    if (refreshStatistics && !includeEpisodes) {
+        throw new Error(
+            'Refreshing title statistics requires episode synchronization.'
+        );
+    }
+
     console.log('Preparing staging statistics...');
 
     await analyzeStaging(client);
 
     console.log('Starting database synchronization...');
     console.log(`Include episodes: ${includeEpisodes}`);
+    console.log(`Refresh title statistics: ${refreshStatistics}`);
 
     await client.query('BEGIN');
 
@@ -317,9 +337,14 @@ export async function synchronizeStaging(
             await synchronizeEpisodeRatings(client);
         }
 
+        if (refreshStatistics) {
+            await refreshTitleStatistics(client);
+        }
+
         await client.query('COMMIT');
 
         console.log('Database synchronization completed successfully.');
+
     } catch (error) {
         await client.query('ROLLBACK');
 

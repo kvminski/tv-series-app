@@ -1,4 +1,3 @@
-
 import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -89,6 +88,7 @@ export async function importDatasets() {
 
         await synchronizeStaging(client, {
             includeEpisodes: true,
+            refreshStatistics: true,
         });
 
         console.log('IMDb import completed successfully.');

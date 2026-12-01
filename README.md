@@ -39,7 +39,7 @@ A significant part of the code has been developed with AI assistance. I work thr
 
 The project is under active development.
 
-The IMDb data ingestion and database synchronization system, including episode metadata and ratings, is implemented and tested. The next stage is to aggregate series statistics and experiment with ranking algorithms. The REST API and frontend are not implemented yet.
+The IMDb data ingestion and database synchronization system, including episode metadata and ratings, is implemented and tested. Aggregated series statistics are implemented, tested and deployed in both the main and test databases. The next stage is to experiment with custom ranking algorithms. The REST API and frontend are not implemented yet.
 
 ## Technology stack
 
@@ -60,6 +60,7 @@ The IMDb data ingestion and database synchronization system, including episode m
 - IMDb ratings and vote counts
 - Episode metadata, season and episode numbers
 - Episode ratings and vote counts
+- Materialized series statistics with automatic transactional refresh
 - Streaming bulk imports using PostgreSQL COPY for episode staging
 - Normalized genres
 - Polish and English alternative titles
@@ -79,7 +80,6 @@ The IMDb data ingestion and database synchronization system, including episode m
 
 ### Planned
 
-- Aggregated series and episode statistics
 - Experimental Bayesian rankings with popularity and length adjustments
 - Separate rankings for different types of shows
 - REST API
@@ -168,6 +168,22 @@ docker compose exec -T db psql -U tv_series_user -d tv_series -v ON_ERROR_STOP=1
 docker compose exec -T db psql -U tv_series_user -d tv_series -v ON_ERROR_STOP=1 --single-transaction < sql/003_add_episodes.sql
 ```
 
+```bash
+docker compose exec -T db psql -U tv_series_user -d tv_series -v ON_ERROR_STOP=1 --single-transaction < sql/004_add_title_statistics.sql
+```
+
+Migration 004 creates an initially unpopulated materialized view. The first successful IMDb import populates it automatically.
+
+### Upgrading an existing database from migration 003
+
+Stop any active IMDb operations and create a database backup before upgrading. If migration 004 has not yet been applied, create and populate the view in a single transaction using the existing catalogue:
+
+```bash
+docker compose exec -T db psql -U tv_series_user -d tv_series -v ON_ERROR_STOP=1 --single-transaction -f - -c 'REFRESH MATERIALIZED VIEW public.title_statistics;' < sql/004_add_title_statistics.sql
+```
+
+A full reimport is not necessary solely to initialize the view when the existing catalogue is already synchronized. Apply the corresponding migration to the test database as well.
+
 Migrations are currently managed manually. Do not execute migrations that have already been applied.
 
 ## IMDb data source
@@ -203,6 +219,9 @@ IMDb data is intended for personal, non-commercial use under the applicable IMDb
 |---|---|
 | `npm start` | Verify the PostgreSQL connection |
 | `npm test` | Run unit tests |
+| `npm run test:statistics` | Test statistical calculations in the test database |
+| `npm run test:statistics:sync` | Test transactional statistics synchronization |
+| `npm run test:statistics:all` | Run both statistics test suites |
 | `npm run db:backup` | Create a database backup |
 | `npm run download:imdb` | Download and verify IMDb datasets |
 | `npm run import:imdb` | Import and synchronize the current local snapshot |
@@ -245,7 +264,8 @@ The update process performs the following operations:
 7. Import data into temporary staging tables.
 8. Validate the staged data.
 9. Synchronize permanent database tables within a transaction.
-10. Release the operation lock.
+10. Refresh materialized series statistics within the same transaction, before commit.
+11. Release the operation lock.
 
 Updates are performed manually. No automatic update schedule is configured.
 
@@ -312,11 +332,65 @@ Synchronization:
 
 Title and episode metadata and genre relationships are currently managed by the IMDb importer.
 
-All permanent catalogue changes are performed within a single PostgreSQL transaction.
+All permanent catalogue changes and the statistics refresh are performed within a single PostgreSQL transaction. If the refresh fails, the transaction is rolled back, preserving the previous catalogue and statistics.
 
 Repeated imports of identical datasets do not produce unnecessary catalogue modifications.
 
-Rating timestamps are updated only when the rating value or vote count changes.
+Rating timestamps are updated only when the rating value or vote count changes. The statistics view is refreshed even when the source data is unchanged, so its refresh timestamp can change independently of catalogue modifications.
+
+## Series statistics
+
+Migration `004_add_title_statistics.sql` creates the `title_statistics` materialized view with a unique index on `title_id`. It stores one row per active title, including titles without episodes. Only active episodes and IMDb episode ratings contribute to the calculations.
+
+| Column | Description |
+|---|---|
+| `title_id` | Internal title identifier |
+| `season_count` | Number of distinct positive season numbers |
+| `episode_count` | Number of active episodes |
+| `unnumbered_episode_count` | Episodes with a NULL season number |
+| `rated_episode_count` | Episodes with an IMDb rating |
+| `episode_rating_coverage` | Percentage of episodes with an IMDb rating |
+| `average_episode_rating` | Arithmetic mean of rated episode scores |
+| `weighted_episode_rating` | Mean weighted by episode vote counts |
+| `min_episode_rating` | Lowest episode rating |
+| `max_episode_rating` | Highest episode rating |
+| `episode_rating_stddev` | Population standard deviation of episode ratings |
+| `total_episode_votes` | Sum of IMDb episode vote counts |
+| `highly_rated_episode_count` | Episodes rated at least 9.0 |
+| `updated_at` | Transaction start timestamp of the refresh |
+
+Season zero and unknown season numbers do not contribute to the season count, but their episodes are included in episode totals. Titles without episodes have NULL rating coverage; titles with episodes but no ratings have zero coverage. Rating aggregates are NULL when no ratings exist, and the weighted mean is NULL when total votes are zero. Counts and total votes default to zero where applicable.
+
+Episode rating standard deviation measures variation between episode-level scores, not disagreement among individual voters. These statistics are descriptive inputs for future ranking experiments, not a ranking formula.
+
+The importer calls `refreshTitleStatistics(client)` from `src/statistics/refresh.js` before committing synchronization. The refresh is non-concurrent and can temporarily block readers of the view. A refresh failure rolls back the catalogue changes as well.
+
+### Verified data and performance
+
+Measurements from the December 1, 2026 development snapshot:
+
+| Metric | Value |
+|---|---:|
+| Statistics rows | 384,231 |
+| Titles with episodes | 245,284 |
+| Titles with rated episodes | 48,698 |
+| Active episodes | 10,085,364 |
+| Rated episodes | 900,341 |
+| Total episode votes | 221,989,373 |
+| Materialized view including index | 48 MB |
+| Main database including statistics | 2,932 MB |
+
+| Operation | Observed time |
+|---|---:|
+| Direct episode aggregation (test database) | 4,279.392 ms |
+| Materialized statistics query (test database) | 40.729 ms |
+| Materialized statistics query (main database) | 46.600 ms |
+| Refresh during full test import | 4.182 s |
+| Initial refresh in main database | 4.287 s |
+| Full unchanged-snapshot test import with refresh | 13 min 37.379 s |
+
+These are individual local measurements of different operations, not a controlled benchmark or a performance guarantee. The main database query returned 245,284 rows using a sequential scan. All 18 catalogue synchronization counters were zero during the full test import. Three view integrity checks and eleven statistical invariant checks returned zero violations in the main database.
+
 
 ## Dataset validation
 
@@ -375,6 +449,14 @@ docker compose exec -T db pg_restore --list < backups/BACKUP_FILENAME.dump
 ```
 
 Replace `BACKUP_FILENAME.dump` with an existing backup filename.
+
+To check whether the archive data can be read without restoring into a database:
+
+```bash
+docker compose exec -T db pg_restore --file=/dev/null < backups/BACKUP_FILENAME.dump
+```
+
+A successful read is not a substitute for an actual restore test.
 
 ### Restoring a backup
 
@@ -499,7 +581,7 @@ docker compose exec -T db pg_restore -U tv_series_user -d tv_series_sync_test --
 
 Replace `BACKUP_FILENAME.dump` with an existing backup filename.
 
-Skip database creation and restoration if a suitable test database already exists. The test database must have all three migrations applied. If restoring a backup from before migration 003, apply that migration before running the tests. Do not apply migrations twice.
+Skip database creation and restoration if a suitable test database already exists. The test database must have all four migrations applied. If restoring an older backup, apply only the missing migrations in numerical order, targeting `tv_series_sync_test`. If migration 004 is newly applied, populate the view with `REFRESH MATERIALIZED VIEW public.title_statistics;` or a successful full import before querying it. Do not apply migrations twice.
 
 Run validation integration tests:
 
@@ -529,6 +611,20 @@ env POSTGRES_DB=tv_series_sync_test node --env-file=.env src/importers/imdb/stag
 
 The validation integration suite contains 25 tests. The synthetic synchronization and rollback tests use temporary tables.
 
+### Statistics integration tests
+
+```bash
+npm run test:statistics:all
+```
+
+The two suites can also be run separately using `npm run test:statistics` and `npm run test:statistics:sync`. These commands explicitly target `tv_series_sync_test` on Linux, and the tests verify the database name before making changes.
+
+The calculation suite covers 20 groups of assertions, including missing ratings, season counting, rating coverage, weighted averages, standard deviation, refresh behavior and rollback. The synchronization suite covers five scenarios with 17 groups of assertions: full synchronization, repeated synchronization, refresh failure, recovery and invalid configuration.
+
+The statistics tests create isolated schemas and remove them through rollback or explicit cleanup. The synchronization failure test temporarily renames the isolated materialized view to trigger a missing-relation error at the refresh stage; it verifies rollback across all seven catalogue tables and preservation of the previous statistics.
+
+### Full-dataset tests
+
 Test episode staging on the full snapshot:
 
 ```bash
@@ -541,7 +637,7 @@ Test full synchronization with unchanged datasets:
 env POSTGRES_DB=tv_series_sync_test npm run import:imdb
 ```
 
-This command writes to the test database. For an idempotency check, repeat the import without downloading a new snapshot and verify that all synchronization counters are zero. The older `test-synchronize.js` script covers the original title-only pipeline.
+This command writes to the test database. For an idempotency check, repeat the import without downloading a new snapshot and verify that all catalogue synchronization counters are zero, statistical values remain unchanged and the refresh timestamp advances. The older `test-synchronize.js` script covers the original title-only pipeline.
 
 The unchanged-dataset test requires the test database to contain the same catalogue data as the current local snapshot.
 
@@ -577,6 +673,12 @@ The environment variable override applies only to the executed command and does 
 - Rollback across all seven catalogue tables and recovery after a failed transaction
 - Full episode import and repeated synchronization of the same snapshot with zero changes
 - Full episode import into the main database
+- Statistical calculations, missing data and zero-vote edge cases
+- Transactional refresh and rollback across catalogue tables and statistics
+- Recovery after a statistics refresh failure
+- Rejection of statistics refresh without episode synchronization
+- Full unchanged-snapshot import with automatic statistics refresh in the test database
+- Migration 004 deployment and integrity checks in the main database
 
 ## Project structure
 
@@ -585,7 +687,8 @@ tv-series-app/
 ├── sql/
 │   ├── 001_initial_schema.sql
 │   ├── 002_add_title_is_active.sql
-│   └── 003_add_episodes.sql
+│   ├── 003_add_episodes.sql
+│   └── 004_add_title_statistics.sql
 ├── src/
 │   ├── db.js
 │   ├── index.js
@@ -621,6 +724,7 @@ tv-series-app/
 │   │           ├── test-episode-staging.js
 │   │           ├── test-synchronize-episodes.js
 │   │           ├── test-synchronize-episodes-rollback.js
+│   │           ├── test-synchronize-statistics.js
 │   │           ├── test-validation-episodes.js
 │   │           ├── test-validation-episodes-unit.js
 │   │           ├── validate.js
@@ -632,6 +736,9 @@ tv-series-app/
 │   │           ├── test-validation-unit.js
 │   │           └── test-helpers/
 │   │               └── database.js
+│   ├── statistics/
+│   │   ├── refresh.js
+│   │   └── test-title-statistics.js
 │   └── scripts/
 │       ├── backup-db-cli.js
 │       └── backup-db.js
@@ -697,7 +804,9 @@ Never commit database passwords, dataset files or database backups.
 - A failed import may leave the active local snapshot newer than the database.
 - Full update download-failure recovery has not yet been integration-tested.
 - Episode numbering, runtime and ratings are incomplete in the source data. In the tested snapshot, only about 8.93% of imported episodes have ratings.
-- Full imports require several GB of temporary disk space and can take around 16–18 minutes on the current development machine.
+- Full imports require several GB of temporary disk space; recent local runs took approximately 14–18 minutes.
+- Non-concurrent statistics refresh temporarily blocks reads of the materialized view.
+- Statistics are updated during imports, not continuously after arbitrary manual database changes.
 - REST API and frontend are not implemented yet.
 
 ## Roadmap
@@ -708,7 +817,7 @@ Never commit database passwords, dataset files or database backups.
 - [x] Safe dataset updates and synchronization
 - [x] Episode metadata and ratings ingestion
 - [x] Episode validation, synchronization and full-dataset idempotency testing
-- [ ] Aggregated series statistics
+- [x] Aggregated series statistics and transactional refresh
 - [ ] Custom ranking algorithms (Bayesian ratings, popularity and length)
 - [ ] Separate ranking categories
 - [ ] Database query layer
