@@ -31,6 +31,7 @@ const FILES = [
     'title.basics.tsv.gz',
     'title.ratings.tsv.gz',
     'title.akas.tsv.gz',
+    'title.episode.tsv.gz',
 ];
 
 const EXPECTED_HEADERS = {
@@ -59,6 +60,12 @@ const EXPECTED_HEADERS = {
         'types',
         'attributes',
         'isOriginalTitle',
+    ],
+    'title.episode.tsv.gz': [
+        'tconst',
+        'parentTconst',
+        'seasonNumber',
+        'episodeNumber',
     ],
 };
 

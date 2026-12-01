@@ -1,3 +1,9 @@
+
+import {
+    synchronizeEpisodes,
+    synchronizeEpisodeRatings,
+} from './synchronize-episodes.js';
+
 async function synchronizeTitles(client) {
     const inserted = await client.query(`
         INSERT INTO titles (
@@ -286,12 +292,16 @@ async function analyzeStaging(client) {
     await client.query('ANALYZE staging_title_aliases');
 }
 
-export async function synchronizeStaging(client) {
+export async function synchronizeStaging(
+    client,
+    { includeEpisodes = false } = {}
+) {
     console.log('Preparing staging statistics...');
 
     await analyzeStaging(client);
 
     console.log('Starting database synchronization...');
+    console.log(`Include episodes: ${includeEpisodes}`);
 
     await client.query('BEGIN');
 
@@ -301,6 +311,11 @@ export async function synchronizeStaging(client) {
         await synchronizeTitleGenres(client);
         await synchronizeRatings(client);
         await synchronizeAliases(client);
+
+        if (includeEpisodes) {
+            await synchronizeEpisodes(client);
+            await synchronizeEpisodeRatings(client);
+        }
 
         await client.query('COMMIT');
 

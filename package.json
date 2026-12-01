@@ -4,12 +4,14 @@
   "description": "TV series discovery, rankings and recommendations",
   "main": "src/index.js",
   "scripts": {
-    "test": "node --test src/importers/imdb/staging/test-validation-unit.js",
+    "test": "node --test src/importers/imdb/staging/test-validation-unit.js src/importers/imdb/staging/test-validation-episodes-unit.js",
     "start": "node --env-file=.env src/index.js",
     "import:imdb": "node --env-file=.env src/importers/imdb/index.js",
     "db:backup": "node --env-file=.env src/scripts/backup-db-cli.js",
     "download:imdb": "node src/importers/imdb/download-cli.js",
-    "update:imdb": "node --env-file=.env src/importers/imdb/update.js"
+    "update:imdb": "node --env-file=.env src/importers/imdb/update.js",
+    "analyze:episodes": "node --env-file=.env src/analysis/imdb-episodes.js",
+    "analyze:episode-ratings": "node --env-file=.env src/analysis/imdb-episode-ratings.js"
   },
   "repository": {
     "type": "git",
@@ -26,6 +28,7 @@
   "private": true,
   "dependencies": {
     "csv-parse": "^7.0.3",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "pg-copy-streams": "^7.0.0"
   }
 }

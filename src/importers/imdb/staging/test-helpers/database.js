@@ -1,3 +1,4 @@
+
 import assert from 'node:assert/strict';
 
 const TEST_DATABASE = 'tv_series_sync_test';
@@ -40,6 +41,14 @@ export async function createTestTables(client) {
             LIKE public.title_aliases INCLUDING ALL
         );
 
+        CREATE TEMP TABLE episodes (
+            LIKE public.episodes INCLUDING ALL
+        );
+
+        CREATE TEMP TABLE episode_ratings (
+            LIKE public.episode_ratings INCLUDING ALL
+        );
+
         ALTER TABLE ratings
             ADD FOREIGN KEY (title_id)
             REFERENCES titles(id)
@@ -58,6 +67,16 @@ export async function createTestTables(client) {
         ALTER TABLE title_aliases
             ADD FOREIGN KEY (title_id)
             REFERENCES titles(id)
+            ON DELETE CASCADE;
+
+        ALTER TABLE episodes
+            ADD FOREIGN KEY (title_id)
+            REFERENCES titles(id)
+            ON DELETE CASCADE;
+
+        ALTER TABLE episode_ratings
+            ADD FOREIGN KEY (episode_id)
+            REFERENCES episodes(id)
             ON DELETE CASCADE;
     `);
 
