@@ -1,3 +1,4 @@
+
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
@@ -7,11 +8,17 @@ import { join } from 'node:path';
 const BACKUP_DIR = 'backups';
 
 function createBackupPath() {
+    const databaseName = process.env.POSTGRES_DB;
+
+    if (!databaseName || !/^[a-zA-Z0-9_]+$/.test(databaseName)) {
+        throw new Error('Invalid POSTGRES_DB value.');
+    }
+
     const timestamp = new Date()
         .toISOString()
         .replace(/[:.]/g, '-');
 
-    const filename = `tv_series_${timestamp}.dump`;
+    const filename = `${databaseName}_${timestamp}.dump`;
 
     return join(BACKUP_DIR, filename);
 }
@@ -65,16 +72,16 @@ async function dumpDatabase(filePath) {
     }
 }
 
-async function backupDatabase() {
+export async function backupDatabase() {
+    const backupPath = createBackupPath();
+
     await mkdir(BACKUP_DIR, { recursive: true });
 
-    const backupPath = createBackupPath();
     const tempDir = await mkdtemp(join(BACKUP_DIR, '.tmp-'));
     const tempPath = join(tempDir, 'backup.dump.part');
 
     try {
         console.log('Creating database backup...');
-        console.time('Database backup');
 
         await dumpDatabase(tempPath);
 
@@ -86,15 +93,9 @@ async function backupDatabase() {
 
         console.log(`Backup saved: ${backupPath}`);
         console.log(`Backup size: ${sizeMB.toFixed(2)} MiB`);
+
+        return backupPath;
     } finally {
         await rm(tempDir, { recursive: true, force: true });
-        console.timeEnd('Database backup');
     }
-}
-
-try {
-    await backupDatabase();
-} catch (error) {
-    console.error('Database backup failed:', error.message);
-    process.exitCode = 1;
 }

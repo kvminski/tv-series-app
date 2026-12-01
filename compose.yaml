@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:17
+    shm_size: '512mb'
     environment:
       POSTGRES_DB: tv_series
       POSTGRES_USER: tv_series_user

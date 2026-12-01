@@ -1,3 +1,4 @@
+
 import { createReadStream, createWriteStream } from 'node:fs';
 import {
     mkdir,
@@ -13,15 +14,16 @@ import { join, basename, dirname } from 'node:path';
 import { Readable, Transform, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
-import { readTsv } from './read-tsv.js';
-import { withLock } from './lock.js';
 import { randomUUID } from 'node:crypto';
+
+import { readTsv } from './read-tsv.js';
 
 const BASE_URL = 'https://datasets.imdbws.com/';
 
 const DATA_DIR = 'data';
 
 const MAX_SNAPSHOTS = 2;
+
 const SNAPSHOT_NAME_PATTERN =
     /^snapshot-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -171,22 +173,23 @@ async function downloadFile(filename, filePath) {
         throw new Error('Response body is missing');
     }
 
-const totalBytes = Number(
-    response.headers.get('content-length')
-);
+    const totalBytes = Number(
+        response.headers.get('content-length')
+    );
 
-await pipeline(
-    Readable.fromWeb(response.body),
-    createProgressStream(totalBytes),
-    createWriteStream(filePath, {
-        flags: 'wx',
-    })
-);
+    await pipeline(
+        Readable.fromWeb(response.body),
+        createProgressStream(totalBytes),
+        createWriteStream(filePath, {
+            flags: 'wx',
+        })
+    );
 
-console.log(`\nDownloaded: ${filePath}`);
-await verifyFileSize(filePath, totalBytes);
-await verifyGzip(filePath);
-await verifyTsv(filePath, filename);
+    console.log(`\nDownloaded: ${filePath}`);
+
+    await verifyFileSize(filePath, totalBytes);
+    await verifyGzip(filePath);
+    await verifyTsv(filePath, filename);
 }
 
 async function publishSnapshot(tempDir) {
@@ -278,19 +281,20 @@ async function cleanupSnapshots() {
 
     console.log('Snapshots to keep:', snapshotsToKeep);
     console.log('Snapshots to remove:', snapshotsToRemove);
+
     for (const snapshot of snapshotsToRemove) {
-    const snapshotPath = join(DATA_DIR, snapshot);
+        const snapshotPath = join(DATA_DIR, snapshot);
 
-    await rm(snapshotPath, {
-        recursive: true,
-        force: false,
-    });
+        await rm(snapshotPath, {
+            recursive: true,
+            force: false,
+        });
 
-    console.log(`Removed snapshot: ${snapshot}`);
+        console.log(`Removed snapshot: ${snapshot}`);
+    }
 }
-}
 
-async function downloadDatasets() {
+export async function downloadDatasets() {
     await mkdir(DATA_DIR, { recursive: true });
 
     const tempDir = await mkdtemp(
@@ -309,6 +313,7 @@ async function downloadDatasets() {
         }
 
         console.log('All IMDb datasets downloaded and verified.');
+
         await publishSnapshot(tempDir);
         await cleanupSnapshots();
     } finally {
@@ -319,15 +324,4 @@ async function downloadDatasets() {
 
         console.log('Temporary directory removed.');
     }
-}
-
-try {
-    console.time('IMDb download');
-
-    await withLock('download', downloadDatasets);
-} catch (error) {
-    console.error('IMDb download failed:', error.message);
-    process.exitCode = 1;
-} finally {
-    console.timeEnd('IMDb download');
 }

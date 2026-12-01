@@ -4,11 +4,12 @@
   "description": "TV series discovery, rankings and recommendations",
   "main": "src/index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test src/importers/imdb/staging/test-validation-unit.js",
     "start": "node --env-file=.env src/index.js",
     "import:imdb": "node --env-file=.env src/importers/imdb/index.js",
-    "db:backup": "node --env-file=.env src/scripts/backup-db.js",
-    "download:imdb": "node src/importers/imdb/download.js"
+    "db:backup": "node --env-file=.env src/scripts/backup-db-cli.js",
+    "download:imdb": "node src/importers/imdb/download-cli.js",
+    "update:imdb": "node --env-file=.env src/importers/imdb/update.js"
   },
   "repository": {
     "type": "git",
