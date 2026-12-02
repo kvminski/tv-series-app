@@ -7,6 +7,10 @@ import {
     refreshTitleStatistics,
 } from '../../../statistics/refresh.js';
 
+import {
+    refreshTitleRankings,
+} from '../../../ranking/refresh.js';
+
 
 async function synchronizeTitles(client) {
     const inserted = await client.query(`
@@ -306,12 +310,19 @@ export async function synchronizeStaging(
     client,
     {
         includeEpisodes = false,
-        refreshStatistics = false
+        refreshStatistics = false,
+        refreshRankings = false,
     } = {}
 ) {
     if (refreshStatistics && !includeEpisodes) {
         throw new Error(
             'Refreshing title statistics requires episode synchronization.'
+        );
+    }
+
+    if (refreshRankings && !refreshStatistics) {
+        throw new Error(
+            'Refreshing title rankings requires title statistics refresh.'
         );
     }
 
@@ -322,6 +333,7 @@ export async function synchronizeStaging(
     console.log('Starting database synchronization...');
     console.log(`Include episodes: ${includeEpisodes}`);
     console.log(`Refresh title statistics: ${refreshStatistics}`);
+    console.log(`Refresh title rankings: ${refreshRankings}`);
 
     await client.query('BEGIN');
 
@@ -339,6 +351,10 @@ export async function synchronizeStaging(
 
         if (refreshStatistics) {
             await refreshTitleStatistics(client);
+        }
+
+        if (refreshRankings) {
+            await refreshTitleRankings(client);
         }
 
         await client.query('COMMIT');

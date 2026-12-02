@@ -89,6 +89,7 @@ export async function importDatasets() {
         await synchronizeStaging(client, {
             includeEpisodes: true,
             refreshStatistics: true,
+            refreshRankings: true,
         });
 
         console.log('IMDb import completed successfully.');

@@ -1,6 +1,10 @@
 # TV Series App
 
-A personal learning project about TV shows, rankings and finding something good to watch.
+A personal learning project focused on TV series discovery, custom rankings and data analysis.
+
+This is not a streaming platform or an application for watching TV shows. Its purpose is to help users discover interesting series, browse custom rankings, compare shows and find something new to watch.
+
+IMDb is currently the primary data source. Over time, the project aims to incorporate additional data providers, richer metadata and more advanced recommendation features.
 
 ## About the project
 
@@ -27,7 +31,7 @@ I'm particularly interested in:
 - Working with AI — using it to learn, troubleshoot, review code and work through more complex technical problems.
 - Git, GitHub and the Linux command line — becoming more comfortable with everyday development workflows.
 
-Along the way, I've also been learning about large datasets, streaming, bulk imports, backups and database recovery. Next, I'd like to explore ranking algorithms, REST APIs, frontend development and recommendation systems.
+Along the way, I've also been learning about large datasets, streaming, bulk imports, backups and database recovery. I have also explored ranking algorithms. Next, I'd like to explore REST APIs, frontend development and recommendation systems.
 
 ## Using AI
 
@@ -39,7 +43,7 @@ A significant part of the code has been developed with AI assistance. I work thr
 
 The project is under active development.
 
-The IMDb data ingestion and database synchronization system, including episode metadata and ratings, is implemented and tested. Aggregated series statistics are implemented, tested and deployed in both the main and test databases. The next stage is to experiment with custom ranking algorithms. The REST API and frontend are not implemented yet.
+The IMDb data ingestion and database synchronization system, including episode metadata and ratings, is implemented and tested. Aggregated series statistics are implemented, tested and deployed in both the main and test databases. Custom rankings, materialized ranking scores and the ranking query layer are implemented, tested and deployed in both databases. The next stage is to build the REST API. The REST API and frontend are not implemented yet.
 
 ## Technology stack
 
@@ -61,6 +65,9 @@ The IMDb data ingestion and database synchronization system, including episode m
 - Episode metadata, season and episode numbers
 - Episode ratings and vote counts
 - Materialized series statistics with automatic transactional refresh
+- Custom Bayesian rankings with popularity and length bonuses
+- Five ranking categories with pagination up to 200 titles
+- Materialized ranking scores with automatic transactional refresh
 - Streaming bulk imports using PostgreSQL COPY for episode staging
 - Normalized genres
 - Polish and English alternative titles
@@ -80,8 +87,6 @@ The IMDb data ingestion and database synchronization system, including episode m
 
 ### Planned
 
-- Experimental Bayesian rankings with popularity and length adjustments
-- Separate rankings for different types of shows
 - REST API
 - Advanced filtering and search
 - Frontend application
@@ -172,7 +177,11 @@ docker compose exec -T db psql -U tv_series_user -d tv_series -v ON_ERROR_STOP=1
 docker compose exec -T db psql -U tv_series_user -d tv_series -v ON_ERROR_STOP=1 --single-transaction < sql/004_add_title_statistics.sql
 ```
 
-Migration 004 creates an initially unpopulated materialized view. The first successful IMDb import populates it automatically.
+```bash
+docker compose exec -T db psql -U tv_series_user -d tv_series -v ON_ERROR_STOP=1 --single-transaction < sql/005_add_title_rankings.sql
+```
+
+Migrations 004 and 005 create initially unpopulated materialized views. The first successful IMDb import populates them automatically, in dependency order.
 
 ### Upgrading an existing database from migration 003
 
@@ -183,6 +192,16 @@ docker compose exec -T db psql -U tv_series_user -d tv_series -v ON_ERROR_STOP=1
 ```
 
 A full reimport is not necessary solely to initialize the view when the existing catalogue is already synchronized. Apply the corresponding migration to the test database as well.
+
+### Upgrading an existing database from migration 004
+
+Stop active IMDb operations and create a backup with `npm run db:backup`. With `title_statistics` already populated, apply migration 005 and initialize rankings in one transaction:
+
+```bash
+docker compose exec -T db psql -U tv_series_user -d tv_series -v ON_ERROR_STOP=1 --single-transaction -f - -c 'REFRESH MATERIALIZED VIEW public.title_rankings;' < sql/005_add_title_rankings.sql
+```
+
+Apply the same migration to the test database by replacing `-d tv_series` with `-d tv_series_sync_test`. No full reimport is required for an already synchronized catalogue.
 
 Migrations are currently managed manually. Do not execute migrations that have already been applied.
 
@@ -218,9 +237,19 @@ IMDb data is intended for personal, non-commercial use under the applicable IMDb
 | Command | Description |
 |---|---|
 | `npm start` | Verify the PostgreSQL connection |
-| `npm test` | Run unit tests |
+| `npm test` | Run validation unit tests |
+| `npm run test:sync:titles` | Test title synchronization |
+| `npm run test:sync:titles:rollback` | Test title rollback |
+| `npm run test:sync:episodes` | Test episode synchronization |
+| `npm run test:sync:episodes:rollback` | Test episode rollback |
+| `npm run test:sync` | Run all four synchronization suites |
+| `npm run test:ranking:unit` | Test ranking formulas |
+| `npm run test:ranking:integration` | Test ranking queries and refresh behavior |
+| `npm run test:ranking:all` | Run ranking unit, integration and shared refresh tests |
+| `npm run test:all` | Run selected regression suites |
+| `npm run benchmark:ranking` | Benchmark rankings in the test database |
 | `npm run test:statistics` | Test statistical calculations in the test database |
-| `npm run test:statistics:sync` | Test transactional statistics synchronization |
+| `npm run test:statistics:sync` | Test transactional statistics and ranking synchronization |
 | `npm run test:statistics:all` | Run both statistics test suites |
 | `npm run db:backup` | Create a database backup |
 | `npm run download:imdb` | Download and verify IMDb datasets |
@@ -265,7 +294,8 @@ The update process performs the following operations:
 8. Validate the staged data.
 9. Synchronize permanent database tables within a transaction.
 10. Refresh materialized series statistics within the same transaction, before commit.
-11. Release the operation lock.
+11. Refresh materialized rankings after statistics, before commit.
+12. Release the operation lock.
 
 Updates are performed manually. No automatic update schedule is configured.
 
@@ -332,11 +362,11 @@ Synchronization:
 
 Title and episode metadata and genre relationships are currently managed by the IMDb importer.
 
-All permanent catalogue changes and the statistics refresh are performed within a single PostgreSQL transaction. If the refresh fails, the transaction is rolled back, preserving the previous catalogue and statistics.
+All permanent catalogue changes and both materialized view refreshes are performed within a single PostgreSQL transaction. If either refresh fails, the transaction is rolled back, preserving the previous catalogue, statistics and rankings.
 
 Repeated imports of identical datasets do not produce unnecessary catalogue modifications.
 
-Rating timestamps are updated only when the rating value or vote count changes. The statistics view is refreshed even when the source data is unchanged, so its refresh timestamp can change independently of catalogue modifications.
+Rating timestamps are updated only when the rating value or vote count changes. Both materialized views are refreshed even when the source data is unchanged, so their refresh timestamps can change independently of catalogue modifications.
 
 ## Series statistics
 
@@ -361,7 +391,7 @@ Migration `004_add_title_statistics.sql` creates the `title_statistics` material
 
 Season zero and unknown season numbers do not contribute to the season count, but their episodes are included in episode totals. Titles without episodes have NULL rating coverage; titles with episodes but no ratings have zero coverage. Rating aggregates are NULL when no ratings exist, and the weighted mean is NULL when total votes are zero. Counts and total votes default to zero where applicable.
 
-Episode rating standard deviation measures variation between episode-level scores, not disagreement among individual voters. These statistics are descriptive inputs for future ranking experiments, not a ranking formula.
+Episode rating standard deviation measures variation between episode-level scores, not disagreement among individual voters. Season and episode counts contribute to ranking eligibility and length bonuses. Episode-level rating aggregates are descriptive statistics and are not used in the current ranking formula.
 
 The importer calls `refreshTitleStatistics(client)` from `src/statistics/refresh.js` before committing synchronization. The refresh is non-concurrent and can temporarily block readers of the view. A refresh failure rolls back the catalogue changes as well.
 
@@ -391,6 +421,82 @@ Measurements from the December 1, 2026 development snapshot:
 
 These are individual local measurements of different operations, not a controlled benchmark or a performance guarantee. The main database query returned 245,284 rows using a sequential scan. All 18 catalogue synchronization counters were zero during the full test import. Three view integrity checks and eleven statistical invariant checks returned zero violations in the main database.
 
+
+## Custom rankings
+
+Algorithm version: `0.1.0`. The rankings reflect personal preferences rather than an objective measure of quality.
+
+### Reference population
+
+The shared population includes active, non-adult catalogue titles with an IMDb rating and positive vote count. Titles with any of the following genres are excluded: Animation, Documentary, Reality-TV, Game-Show, Talk-Show and News. Titles without genre information are not excluded solely for missing genres. The source catalogue is preserved unchanged.
+
+The reference rating C is the arithmetic mean of title ratings in this population, calculated before category-specific filters.
+
+### Ranking formula
+
+Let R be the IMDb title rating, v the vote count, C the reference rating and e the active episode count.
+
+```text
+Bayesian rating = (R * v + C * 10000) / (v + 10000)
+Popularity bonus = 0.50 * log10(1 + v / 10000)
+Length bonus = 0.30 * log10(1 + min(e, 100) / 10)
+Ranking score = Bayesian rating + Popularity bonus + Length bonus
+```
+
+The Bayesian component reduces the influence of ratings with few votes. Logarithmic bonuses have diminishing returns, and the length bonus is capped at 100 episodes. Titles without episodes receive no length bonus. The final score can exceed 10 and is not an IMDb rating.
+
+### Ranking categories
+
+| Preset | Title type | Minimum votes | Minimum seasons | Primary sort | Count in tested snapshot |
+|---|---|---:|---:|---|---:|
+| `overall` | Both | 1,000 | 0 | Score | 8,905 |
+| `series` | tvSeries | 1,000 | 2 | Score | 4,164 |
+| `longRunning` | tvSeries | 1,000 | 5 | Score | 1,139 |
+| `miniseries` | tvMiniSeries | 500 | 0 | Score | 2,421 |
+| `popular` | Both | 1,000 | 0 | Votes | 8,905 |
+
+Score rankings break ties by vote count, then IMDb ID ascending. Popularity rankings break ties by score, then IMDb ID ascending.
+
+### Materialized ranking view
+
+Migration `005_add_title_rankings.sql` creates `title_rankings`, storing one row per reference-population title, including title metadata, ratings, counts, score components, final score, population metadata, algorithm version and refresh timestamp.
+
+Indexes:
+
+- `title_rankings_title_id_idx`: unique title ID.
+- `title_rankings_score_idx`: score, votes and IMDb ID.
+- `title_rankings_popularity_idx`: votes, score and IMDb ID.
+- `title_rankings_type_score_idx`: title type followed by score ordering.
+
+Scores are calculated during refresh, not on each ranking request. The importer calls `refreshTitleRankings(client)` after `refreshTitleStatistics(client)` and before commit. Both refreshes are non-concurrent and can block readers temporarily. Ranking refresh requires statistics refresh, which requires episode synchronization.
+
+The SQL migration and JavaScript configuration contain corresponding formula parameters. Changes must be coordinated and versioned; integration tests compare SQL and JavaScript scores.
+
+### Ranking query layer
+
+```js
+import { getRanking } from './src/ranking/queries.js';
+
+const result = await getRanking('overall', { limit: 200, offset: 0 });
+```
+
+The default preset is `overall`, default limit is 50, maximum limit is 200, and default offset is zero. Limits and offsets must be safe integers within their allowed ranges. Unknown presets are rejected. The result contains `ranking`, `algorithmVersion`, `referenceRating`, `populationCount`, `totalCount`, `limit`, `offset` and `items`. Ranks are one-based across pages. Internal BIGINT identifiers are returned as strings to preserve precision. Empty pages retain metadata; an empty reference population has a null reference rating. A nonempty view with a mismatched algorithm version is rejected.
+
+### Verified ranking performance
+
+December 2, 2026 measurements using the existing December 1 snapshot: 87,164 unique reference titles, reference rating 6.8579815061263825, view and indexes 35 MB. Initial refresh took 1.723 s in the test database and 1.913 s in the main database.
+
+Local test database benchmark (two warmups and ten measured runs per preset and limit; median milliseconds):
+
+| Preset | Previous query, 50 | Materialized, 50 | Materialized, 200 |
+|---|---:|---:|---:|
+| overall | 557.54 | 3.00 | 5.15 |
+| series | 374.99 | 3.00 | 5.09 |
+| longRunning | 263.26 | 2.91 | 7.70 |
+| miniseries | 302.33 | 3.32 | 6.48 |
+| popular | 539.73 | 2.93 | 5.46 |
+
+The previous and new implementations were measured in separate local runs. These are development measurements, not a latency guarantee or an HTTP benchmark. Main database read-only checks returned 200 items from each preset in 6.328–11.688 ms with all expected counts and ranks. Integrity checks found no invalid scores, counts or votes.
 
 ## Dataset validation
 
@@ -581,7 +687,7 @@ docker compose exec -T db pg_restore -U tv_series_user -d tv_series_sync_test --
 
 Replace `BACKUP_FILENAME.dump` with an existing backup filename.
 
-Skip database creation and restoration if a suitable test database already exists. The test database must have all four migrations applied. If restoring an older backup, apply only the missing migrations in numerical order, targeting `tv_series_sync_test`. If migration 004 is newly applied, populate the view with `REFRESH MATERIALIZED VIEW public.title_statistics;` or a successful full import before querying it. Do not apply migrations twice.
+Skip database creation and restoration if a suitable test database already exists. The test database must have all five migrations applied. If restoring an older backup, apply only the missing migrations in numerical order, targeting `tv_series_sync_test`. If migration 004 is newly applied, populate the view with `REFRESH MATERIALIZED VIEW public.title_statistics;` or a successful full import before querying it. If migration 005 is newly applied, populate `public.title_rankings` after statistics. Do not apply migrations twice.
 
 Run validation integration tests:
 
@@ -619,9 +725,23 @@ npm run test:statistics:all
 
 The two suites can also be run separately using `npm run test:statistics` and `npm run test:statistics:sync`. These commands explicitly target `tv_series_sync_test` on Linux, and the tests verify the database name before making changes.
 
-The calculation suite covers 20 groups of assertions, including missing ratings, season counting, rating coverage, weighted averages, standard deviation, refresh behavior and rollback. The synchronization suite covers five scenarios with 17 groups of assertions: full synchronization, repeated synchronization, refresh failure, recovery and invalid configuration.
+The calculation suite covers 20 groups of assertions, including missing ratings, season counting, rating coverage, weighted averages, standard deviation, refresh behavior and rollback. The shared synchronization suite covers eight scenarios with 39 groups of assertions, including successful and repeated synchronization, failures at either refresh stage, recovery and invalid configurations.
 
-The statistics tests create isolated schemas and remove them through rollback or explicit cleanup. The synchronization failure test temporarily renames the isolated materialized view to trigger a missing-relation error at the refresh stage; it verifies rollback across all seven catalogue tables and preservation of the previous statistics.
+The statistics tests create isolated schemas and remove them through rollback or explicit cleanup. The synchronization failure tests temporarily rename isolated materialized views to trigger missing-relation errors. They verify rollback across all seven catalogue tables and preservation of previous statistics and rankings, including rollback of a successful statistics refresh when ranking refresh fails.
+
+### Ranking and regression tests
+
+```bash
+npm run test:ranking:all
+npm run test:all
+npm run benchmark:ranking
+```
+
+Ranking unit tests cover 25 cases. Ranking integration tests cover 20 assertion groups, including preset filters, SQL/JavaScript parity, sorting, tie-breaking, pagination, 200-item limits, BIGINT identifiers, version mismatch, empty populations, refresh and rollback.
+
+The December 2 regression run passed 246 unit tests and assertion groups: 96 validation, 46 synchronization, 20 statistics, 25 ranking unit, 20 ranking integration and 39 shared refresh synchronization checks. Exit status was zero and no test schemas remained. The shared suite runs once in `test:all`. Older manual and full-dataset scripts are not included in this selected regression suite.
+
+Database tests target `tv_series_sync_test`. The benchmark reads its populated ranking view. A full real-dataset import with ranking refresh enabled has not yet been rerun; the refresh pipeline was verified using isolated integration tests and both views were initialized on the real catalogue.
 
 ### Full-dataset tests
 
@@ -637,7 +757,7 @@ Test full synchronization with unchanged datasets:
 env POSTGRES_DB=tv_series_sync_test npm run import:imdb
 ```
 
-This command writes to the test database. For an idempotency check, repeat the import without downloading a new snapshot and verify that all catalogue synchronization counters are zero, statistical values remain unchanged and the refresh timestamp advances. The older `test-synchronize.js` script covers the original title-only pipeline.
+This command writes to the test database. For an idempotency check, repeat the import without downloading a new snapshot and verify that all catalogue synchronization counters are zero, statistical and ranking values remain unchanged and refresh timestamps advance. The older `test-synchronize.js` script covers the original title-only pipeline.
 
 The unchanged-dataset test requires the test database to contain the same catalogue data as the current local snapshot.
 
@@ -679,6 +799,9 @@ The environment variable override applies only to the executed command and does 
 - Rejection of statistics refresh without episode synchronization
 - Full unchanged-snapshot import with automatic statistics refresh in the test database
 - Migration 004 deployment and integrity checks in the main database
+- Ranking formula parity, category filtering, pagination and deterministic ordering
+- Rollback and recovery after ranking refresh failure
+- Migration 005 deployment and ranking integrity checks in both databases
 
 ## Project structure
 
@@ -688,7 +811,8 @@ tv-series-app/
 │   ├── 001_initial_schema.sql
 │   ├── 002_add_title_is_active.sql
 │   ├── 003_add_episodes.sql
-│   └── 004_add_title_statistics.sql
+│   ├── 004_add_title_statistics.sql
+│   └── 005_add_title_rankings.sql
 ├── src/
 │   ├── db.js
 │   ├── index.js
@@ -736,6 +860,14 @@ tv-series-app/
 │   │           ├── test-validation-unit.js
 │   │           └── test-helpers/
 │   │               └── database.js
+│   ├── ranking/
+│   │   ├── benchmark.js
+│   │   ├── config.js
+│   │   ├── queries.js
+│   │   ├── refresh.js
+│   │   ├── score.js
+│   │   ├── test-ranking.js
+│   │   └── test-score.js
 │   ├── statistics/
 │   │   ├── refresh.js
 │   │   └── test-title-statistics.js
@@ -805,8 +937,11 @@ Never commit database passwords, dataset files or database backups.
 - Full update download-failure recovery has not yet been integration-tested.
 - Episode numbering, runtime and ratings are incomplete in the source data. In the tested snapshot, only about 8.93% of imported episodes have ratings.
 - Full imports require several GB of temporary disk space; recent local runs took approximately 14–18 minutes.
-- Non-concurrent statistics refresh temporarily blocks reads of the materialized view.
-- Statistics are updated during imports, not continuously after arbitrary manual database changes.
+- Non-concurrent statistics and ranking refreshes can temporarily block reads.
+- Statistics and rankings are updated during imports, not continuously after arbitrary manual database changes.
+- Ranking parameters are duplicated in SQL and JavaScript and require coordinated changes.
+- IMDb is currently the only integrated data provider.
+- Full-dataset import with ranking refresh has not yet been rerun.
 - REST API and frontend are not implemented yet.
 
 ## Roadmap
@@ -818,9 +953,10 @@ Never commit database passwords, dataset files or database backups.
 - [x] Episode metadata and ratings ingestion
 - [x] Episode validation, synchronization and full-dataset idempotency testing
 - [x] Aggregated series statistics and transactional refresh
-- [ ] Custom ranking algorithms (Bayesian ratings, popularity and length)
-- [ ] Separate ranking categories
-- [ ] Database query layer
+- [x] Custom ranking algorithms (Bayesian ratings, popularity and length)
+- [x] Separate ranking categories
+- [x] Ranking database query layer
+- [ ] Search and title-detail query layer
 - [ ] REST API
 - [ ] Filtering and search
 - [ ] Frontend application
