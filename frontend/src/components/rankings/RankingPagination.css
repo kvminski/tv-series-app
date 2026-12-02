@@ -1,0 +1,114 @@
+.ranking-pagination {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+
+    margin-top: var(--space-8);
+    padding: var(--space-6) 0;
+
+    border-top: 1px solid var(--color-border);
+}
+
+.ranking-pagination-summary {
+    margin: 0;
+
+    color: var(--color-text-muted);
+
+    font-size: var(--font-size-base);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.ranking-pagination-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+}
+
+.ranking-pagination-button {
+    min-height: 44px;
+    min-width: 72px;
+    padding: var(--space-2) var(--space-4);
+
+    color: var(--color-text);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-small);
+
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-medium);
+
+    transition:
+        color var(--transition-fast),
+        background-color var(--transition-fast),
+        border-color var(--transition-fast),
+        opacity var(--transition-fast);
+}
+
+@media (hover: hover) {
+    .ranking-pagination-button:hover:not(:disabled) {
+        color: var(--color-accent);
+        background-color: var(--color-accent-background);
+        border-color: var(--color-accent);
+    }
+}
+
+.ranking-pagination-button:active:not(:disabled) {
+    opacity: 0.75;
+}
+
+.ranking-pagination-button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.ranking-pagination-page {
+    min-width: 120px;
+    padding: 0 var(--space-3);
+
+    color: var(--color-accent);
+
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+    .ranking-pagination {
+        margin-top: var(--space-6);
+    }
+}
+
+@media (max-width: 480px) {
+    .ranking-pagination-controls {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+
+        width: 100%;
+    }
+
+    .ranking-pagination-page {
+        grid-column: 1 / -1;
+        grid-row: 1;
+
+        padding: 0 0 var(--space-2);
+    }
+
+    .ranking-pagination-button {
+        min-width: 0;
+        padding: var(--space-2) var(--space-1);
+
+        font-size: var(--font-size-xs);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ranking-pagination-button {
+        transition: none;
+    }
+}
