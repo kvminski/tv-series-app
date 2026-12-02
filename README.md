@@ -31,7 +31,7 @@ I'm particularly interested in:
 - Working with AI — using it to learn, troubleshoot, review code and work through more complex technical problems.
 - Git, GitHub and the Linux command line — becoming more comfortable with everyday development workflows.
 
-Along the way, I've also been learning about large datasets, streaming, bulk imports, backups and database recovery. I have also explored ranking algorithms. Next, I'd like to explore REST APIs, frontend development and recommendation systems.
+Along the way, I've also been learning about large datasets, streaming, bulk imports, backups and database recovery. I have also explored ranking algorithms and REST API development. Next, I'd like to explore frontend development and recommendation systems.
 
 ## Using AI
 
@@ -43,7 +43,7 @@ A significant part of the code has been developed with AI assistance. I work thr
 
 The project is under active development.
 
-The IMDb data ingestion and database synchronization system, including episode metadata and ratings, is implemented and tested. Aggregated series statistics are implemented, tested and deployed in both the main and test databases. Custom rankings, materialized ranking scores and the ranking query layer are implemented, tested and deployed in both databases. The next stage is to build the REST API. The REST API and frontend are not implemented yet.
+The IMDb data ingestion and database synchronization system, including episode metadata and ratings, is implemented and tested. Aggregated series statistics are implemented, tested and deployed in both the main and test databases. Custom rankings, materialized ranking scores and the ranking query layer are implemented, tested and deployed in both databases. The initial read-only REST API for rankings and health checks is implemented and tested. The next stage is to build the frontend. Search, title details and recommendations are not implemented yet.
 
 ## Technology stack
 
@@ -51,6 +51,7 @@ The IMDb data ingestion and database synchronization system, including episode m
 - JavaScript (ES modules)
 - PostgreSQL 17
 - Docker and Docker Compose
+- Express.js 5
 - node-postgres (`pg`)
 - `csv-parse`
 - `pg-copy-streams`
@@ -67,6 +68,9 @@ The IMDb data ingestion and database synchronization system, including episode m
 - Materialized series statistics with automatic transactional refresh
 - Custom Bayesian rankings with popularity and length bonuses
 - Five ranking categories with pagination up to 200 titles
+- Read-only REST API for rankings and health checks
+- Centralized JSON error handling and database availability checks
+- Native Node.js watch mode for API development
 - Materialized ranking scores with automatic transactional refresh
 - Streaming bulk imports using PostgreSQL COPY for episode staging
 - Normalized genres
@@ -87,7 +91,7 @@ The IMDb data ingestion and database synchronization system, including episode m
 
 ### Planned
 
-- REST API
+- Search and title-detail API endpoints
 - Advanced filtering and search
 - Frontend application
 - Polish and English user interface
@@ -237,6 +241,9 @@ IMDb data is intended for personal, non-commercial use under the applicable IMDb
 | Command | Description |
 |---|---|
 | `npm start` | Verify the PostgreSQL connection |
+| `npm run start:api` | Start the REST API |
+| `npm run dev:api` | Start the API with automatic restart on code changes |
+| `npm run test:api` | Run API unit and HTTP integration tests |
 | `npm test` | Run validation unit tests |
 | `npm run test:sync:titles` | Test title synchronization |
 | `npm run test:sync:titles:rollback` | Test title rollback |
@@ -498,6 +505,123 @@ Local test database benchmark (two warmups and ten measured runs per preset and 
 
 The previous and new implementations were measured in separate local runs. These are development measurements, not a latency guarantee or an HTTP benchmark. Main database read-only checks returned 200 items from each preset in 6.328–11.688 ms with all expected counts and ranks. Integrity checks found no invalid scores, counts or votes.
 
+## REST API
+
+The initial API uses Express.js 5 and exposes read-only JSON endpoints. It listens on `127.0.0.1:3000` and uses the existing PostgreSQL connection pool and ranking query layer. No additional database migration is required for the API, but the ranking view must already be populated.
+
+### Running the API
+
+Start PostgreSQL, then start the API from the project root:
+
+```bash
+docker compose up -d
+npm run start:api
+```
+
+For development, use native Node.js watch mode instead:
+
+```bash
+npm run dev:api
+```
+
+The development process restarts when watched JavaScript files change. Keep the server running in one terminal and execute requests in another. Stop the server with Ctrl+C. The existing `npm start` command remains a database connection check.
+
+### Endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/health` | Check whether the HTTP service is running |
+| GET | `/api/health/db` | Check PostgreSQL connectivity |
+| GET | `/api/rankings` | List ranking presets and algorithm version |
+| GET | `/api/rankings/:ranking` | Retrieve a paginated ranking |
+
+```bash
+curl -i http://127.0.0.1:3000/api/health
+curl -i http://127.0.0.1:3000/api/health/db
+curl -i http://127.0.0.1:3000/api/rankings
+curl -i 'http://127.0.0.1:3000/api/rankings/overall?limit=5&offset=0'
+```
+
+The HTTP health endpoint returns `{"status":"ok","service":"tv-series-api"}` with status 200. The database health endpoint executes `SELECT 1` and returns `{"status":"ok","database":"connected"}` with status 200 or `{"status":"error","database":"unavailable"}` with status 503. It checks connectivity, not catalogue completeness or ranking freshness.
+
+The ranking list returns `algorithmVersion` and `rankings`, an array containing each preset's `id`, `minVotes`, `minSeasons`, `titleType` and `sortBy`. The list and HTTP health endpoint do not require a database query.
+
+### Ranking requests and pagination
+
+Supported preset identifiers are `overall`, `series`, `longRunning`, `miniseries` and `popular`. Identifiers are case-sensitive.
+
+| Parameter | Default | Accepted values |
+|---|---:|---|
+| `limit` | 50 | Integer from 1 to 200 |
+| `offset` | 0 | Non-negative safe integer, up to 9,007,199,254,740,991 |
+
+Parameters must be decimal digit strings. Empty, negative, fractional, exponential, repeated and non-numeric values are rejected. An offset at or beyond the end returns an empty page with status 200. Ranks are one-based across pages.
+
+Example response for `GET /api/rankings/overall?limit=1` from the tested December 2 catalogue:
+
+```json
+{
+  "ranking": "overall",
+  "algorithmVersion": "0.1.0",
+  "referenceRating": 6.857981506126382,
+  "populationCount": 87164,
+  "totalCount": 8905,
+  "limit": 1,
+  "offset": 0,
+  "items": [
+    {
+      "id": "47235",
+      "rank": 1,
+      "imdb_id": "tt0903747",
+      "end_year": 2013,
+      "num_votes": 2710697,
+      "start_year": 2008,
+      "title_type": "tvSeries",
+      "length_bonus": 0.2571997489293805,
+      "season_count": 5,
+      "episode_count": 62,
+      "primary_title": "Breaking Bad",
+      "ranking_score": 10.964829022908821,
+      "average_rating": 9.5,
+      "original_title": "Breaking Bad",
+      "bayesian_rating": 9.490289185110015,
+      "popularity_bonus": 1.217340088869426
+    }
+  ]
+}
+```
+
+`populationCount` describes the shared reference population; `totalCount` describes the selected preset before pagination. `items` contains the current page. Internal IDs are strings to preserve BIGINT precision. The ranking score is distinct from the IMDb rating and can exceed 10. Catalogue values change after updates.
+
+### Error handling
+
+The API uses a shared `ApiError` class and centralized Express error middleware. Ranking and routing errors use a JSON envelope:
+
+```json
+{
+  "error": {
+    "code": "INVALID_PARAMETERS",
+    "message": "limit must be an integer between 1 and 200."
+  }
+}
+```
+
+| HTTP status | Error code | Meaning |
+|---|---|---|
+| 400 | `INVALID_PARAMETERS` | Invalid pagination parameters |
+| 404 | `RANKING_NOT_FOUND` | Unknown ranking preset |
+| 404 | `NOT_FOUND` | Unknown endpoint |
+| 503 | `DATABASE_UNAVAILABLE` | Recognized database connectivity failure |
+| 500 | `INTERNAL_SERVER_ERROR` | Unexpected server error |
+
+The database health endpoint intentionally retains its separate status response format. Internal error details are logged on the server rather than returned to clients. Recognized connection error codes are mapped to 503; the list is not exhaustive. Unexpected errors return a generic 500 response. Express 5 forwards rejected asynchronous route handlers to the error middleware.
+
+### Verified API behavior
+
+On December 2, 2026, all five presets returned HTTP 200 with 200 items and ranks 1–200. Observed local HTTP request times were 50.18, 10.20, 12.59, 11.25 and 9.50 ms for overall, series, longRunning, miniseries and popular respectively. These are individual observations, not a controlled benchmark.
+
+All 20 manual pagination and validation cases passed. A controlled PostgreSQL stop/start test confirmed that HTTP health and the ranking preset list remained available, database health and valid ranking requests returned 503, invalid pagination still returned 400, and database-dependent endpoints recovered without restarting the API. Native watch-mode restart and port-conflict handling were also verified.
+
 ## Dataset validation
 
 Before synchronization, the importer verifies:
@@ -644,7 +768,7 @@ An interruption after a successful commit does not undo committed changes.
 
 ## Testing
 
-The project includes unit tests and database integration tests.
+The project includes unit tests, database integration tests and HTTP API tests.
 
 ### Validation unit tests
 
@@ -739,9 +863,19 @@ npm run benchmark:ranking
 
 Ranking unit tests cover 25 cases. Ranking integration tests cover 20 assertion groups, including preset filters, SQL/JavaScript parity, sorting, tie-breaking, pagination, 200-item limits, BIGINT identifiers, version mismatch, empty populations, refresh and rollback.
 
-The December 2 regression run passed 246 unit tests and assertion groups: 96 validation, 46 synchronization, 20 statistics, 25 ranking unit, 20 ranking integration and 39 shared refresh synchronization checks. Exit status was zero and no test schemas remained. The shared suite runs once in `test:all`. Older manual and full-dataset scripts are not included in this selected regression suite.
+The December 2 regression run after API implementation passed 288 unit tests and assertion groups: 96 validation, 45 synchronization, 20 statistics, 25 ranking unit, 20 ranking integration, 39 shared refresh synchronization and 43 API checks. All configured suites completed successfully in the captured output. The shared suite runs once in `test:all`. Older manual and full-dataset scripts are not included in this selected regression suite.
 
 Database tests target `tv_series_sync_test`. The benchmark reads its populated ranking view. A full real-dataset import with ranking refresh enabled has not yet been rerun; the refresh pipeline was verified using isolated integration tests and both views were initialized on the real catalogue.
+
+### API tests
+
+```bash
+npm run test:api
+```
+
+The API suite contains 43 tests: seven error-handler unit tests, 22 HTTP application tests and 14 ranking response tests. HTTP tests use temporary local ports and mocked database queries, so they do not require a running PostgreSQL instance, downloaded datasets or a separately running API server.
+
+Coverage includes health checks, ranking presets, invalid parameters, unknown routes, database connection failures, generic server errors, pagination defaults and boundaries, ranking metadata, query parameters, large identifiers and empty populations. The tests verify the HTTP contract; actual SQL behavior is covered by the separate ranking integration suite and manual requests against the real catalogue.
 
 ### Full-dataset tests
 
@@ -802,6 +936,10 @@ The environment variable override applies only to the executed command and does 
 - Ranking formula parity, category filtering, pagination and deterministic ordering
 - Rollback and recovery after ranking refresh failure
 - Migration 005 deployment and ranking integrity checks in both databases
+- HTTP health checks, ranking endpoints and pagination validation
+- JSON error handling and protection against exposing internal error details
+- Database outage and recovery without restarting the API
+- Automatic development server restart and HTTP port-conflict handling
 
 ## Project structure
 
@@ -816,6 +954,18 @@ tv-series-app/
 ├── src/
 │   ├── db.js
 │   ├── index.js
+│   ├── api/
+│   │   ├── app.js
+│   │   ├── errors.js
+│   │   ├── server.js
+│   │   ├── middleware/
+│   │   │   └── error-handler.js
+│   │   ├── routes/
+│   │   │   └── rankings.js
+│   │   └── tests/
+│   │       ├── app.test.js
+│   │       ├── error-handler.test.js
+│   │       └── rankings.test.js
 │   ├── analysis/
 │   │   ├── imdb-episodes.js
 │   │   └── imdb-episode-ratings.js
@@ -920,7 +1070,7 @@ The following files and directories are excluded from Git:
 - `backups/`
 - `node_modules/`
 
-PostgreSQL is exposed only through the local loopback interface.
+PostgreSQL and the REST API are exposed only through the local loopback interface. The API is intended for local development and does not implement authentication or production deployment safeguards.
 
 Never commit database passwords, dataset files or database backups.
 
@@ -942,7 +1092,10 @@ Never commit database passwords, dataset files or database backups.
 - Ranking parameters are duplicated in SQL and JavaScript and require coordinated changes.
 - IMDb is currently the only integrated data provider.
 - Full-dataset import with ranking refresh has not yet been rerun.
-- REST API and frontend are not implemented yet.
+- The API currently exposes only health checks and ranking endpoints.
+- Database outage classification covers selected error codes, not every possible connectivity failure.
+- The API is local-only and is not configured for production deployment.
+- Search, title details, recommendations and the frontend are not implemented yet.
 
 ## Roadmap
 
@@ -957,7 +1110,9 @@ Never commit database passwords, dataset files or database backups.
 - [x] Separate ranking categories
 - [x] Ranking database query layer
 - [ ] Search and title-detail query layer
-- [ ] REST API
+- [x] Initial REST API for rankings and health checks
+- [x] API error handling and automated tests
+- [ ] Search and title-detail API endpoints
 - [ ] Filtering and search
 - [ ] Frontend application
 - [ ] Internationalization
