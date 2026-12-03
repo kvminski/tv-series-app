@@ -27,7 +27,8 @@
     "analyze:episode-ratings": "node --env-file=.env src/analysis/imdb-episode-ratings.js",
     "start:api": "node --env-file=.env src/api/server.js",
     "dev:api": "node --watch --env-file=.env src/api/server.js",
-    "test:api": "node --test src/api/tests/*.test.js"
+    "test:api": "node --test src/api/tests/*.test.js",
+    "test:metadata:schema": "env POSTGRES_DB=watchlist_sync_test node --env-file=.env src/metadata/tests/test-schema.js"
   },
   "repository": {
     "type": "git",
