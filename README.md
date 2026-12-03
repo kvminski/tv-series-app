@@ -1,4 +1,4 @@
-# TV Series App
+# Watchlist
 
 A personal learning and QA portfolio project focused on TV series discovery, custom rankings and data analysis.
 
@@ -26,7 +26,7 @@ This project is not intended to demonstrate independent software development exp
 
 ## Project status
 
-The project is under active development and currently runs locally.
+The project is under active development and currently runs locally. The watchlist.pl domain has been registered for a future public deployment. The application is not publicly hosted yet.
 
 - IMDb catalogue ingestion, episode metadata and ratings.
 - Validated dataset updates, database backups and transactional synchronization.
@@ -259,7 +259,7 @@ Testing is a central part of this learning project. The approach combines automa
 | Frontend integration | Application state, ranking changes, pagination, loading, retries and request cancellation with a mocked ranking API |
 | Manual and full-dataset | Real catalogue imports, recovery, API requests, database outage checks and browser UI verification |
 
-Database tests use a separate `tv_series_sync_test` database, temporary tables or isolated schemas. Frontend tests use synthetic fixtures, reset mocks and clean up rendered components between tests. Mocked tests do not require the live API or database.
+Database tests use a separate `watchlist_sync_test` database, temporary tables or isolated schemas. Frontend tests use synthetic fixtures, reset mocks and clean up rendered components between tests. Mocked tests do not require the live API or database.
 
 ### Test design techniques
 
@@ -330,7 +330,7 @@ The API outage test confirmed that database-independent endpoints remained avail
 ## Project structure
 
 ```text
-tv-series-app/
+watchlist/
 ├── sql/                       # Database migrations
 ├── src/
 │   ├── api/                   # Express routes, middleware and tests

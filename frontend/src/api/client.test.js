@@ -30,7 +30,7 @@ describe('API client', () => {
     it('API-01: returns parsed JSON from a successful response', async () => {
         const data = {
             status: 'ok',
-            service: 'tv-series-api',
+            service: 'watchlist-api',
         };
 
         fetchMock.mockResolvedValue(

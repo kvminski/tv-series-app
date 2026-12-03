@@ -59,7 +59,7 @@ test('GET /api/health returns 200', async () => {
 
     assert.deepEqual(response.body, {
         status: 'ok',
-        service: 'tv-series-api',
+        service: 'watchlist-api',
     });
 
     assert.equal(

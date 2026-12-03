@@ -1,24 +1,24 @@
 {
-  "name": "tv-series-app",
+  "name": "watchlist",
   "version": "1.0.0",
-  "description": "TV series discovery, rankings and recommendations",
+  "description": "Watchlist - TV series discovery, rankings and recommendations",
   "main": "src/index.js",
   "scripts": {
     "start": "node --env-file=.env src/index.js",
     "test": "node --test src/importers/imdb/staging/test-validation-unit.js src/importers/imdb/staging/test-validation-episodes-unit.js",
-    "test:sync:titles": "env POSTGRES_DB=tv_series_sync_test node --env-file=.env src/importers/imdb/staging/test-synchronize-changes.js",
-    "test:sync:titles:rollback": "env POSTGRES_DB=tv_series_sync_test node --env-file=.env src/importers/imdb/staging/test-synchronize-rollback.js",
-    "test:sync:episodes": "env POSTGRES_DB=tv_series_sync_test node --env-file=.env src/importers/imdb/staging/test-synchronize-episodes.js",
-    "test:sync:episodes:rollback": "env POSTGRES_DB=tv_series_sync_test node --env-file=.env src/importers/imdb/staging/test-synchronize-episodes-rollback.js",
+    "test:sync:titles": "env POSTGRES_DB=watchlist_sync_test node --env-file=.env src/importers/imdb/staging/test-synchronize-changes.js",
+    "test:sync:titles:rollback": "env POSTGRES_DB=watchlist_sync_test node --env-file=.env src/importers/imdb/staging/test-synchronize-rollback.js",
+    "test:sync:episodes": "env POSTGRES_DB=watchlist_sync_test node --env-file=.env src/importers/imdb/staging/test-synchronize-episodes.js",
+    "test:sync:episodes:rollback": "env POSTGRES_DB=watchlist_sync_test node --env-file=.env src/importers/imdb/staging/test-synchronize-episodes-rollback.js",
     "test:sync": "npm run test:sync:titles && npm run test:sync:titles:rollback && npm run test:sync:episodes && npm run test:sync:episodes:rollback",
-    "test:statistics": "env POSTGRES_DB=tv_series_sync_test node --env-file=.env src/statistics/test-title-statistics.js",
-    "test:statistics:sync": "env POSTGRES_DB=tv_series_sync_test node --env-file=.env src/importers/imdb/staging/test-synchronize-statistics.js",
+    "test:statistics": "env POSTGRES_DB=watchlist_sync_test node --env-file=.env src/statistics/test-title-statistics.js",
+    "test:statistics:sync": "env POSTGRES_DB=watchlist_sync_test node --env-file=.env src/importers/imdb/staging/test-synchronize-statistics.js",
     "test:statistics:all": "npm run test:statistics && npm run test:statistics:sync",
     "test:ranking:unit": "node --test src/ranking/test-score.js",
-    "test:ranking:integration": "env POSTGRES_DB=tv_series_sync_test node --env-file=.env src/ranking/test-ranking.js",
+    "test:ranking:integration": "env POSTGRES_DB=watchlist_sync_test node --env-file=.env src/ranking/test-ranking.js",
     "test:ranking:all": "npm run test:ranking:unit && npm run test:ranking:integration && npm run test:statistics:sync",
     "test:all": "npm test && npm run test:sync && npm run test:statistics && npm run test:ranking:all && npm run test:api",
-    "benchmark:ranking": "env POSTGRES_DB=tv_series_sync_test node --env-file=.env src/ranking/benchmark.js",
+    "benchmark:ranking": "env POSTGRES_DB=watchlist_sync_test node --env-file=.env src/ranking/benchmark.js",
     "import:imdb": "node --env-file=.env src/importers/imdb/index.js",
     "db:backup": "node --env-file=.env src/scripts/backup-db-cli.js",
     "download:imdb": "node src/importers/imdb/download-cli.js",
@@ -31,16 +31,16 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kvminski/tv-series-app.git"
+    "url": "git+https://github.com/kvminski/watchlist.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "bugs": {
-    "url": "https://github.com/kvminski/tv-series-app/issues"
+    "url": "https://github.com/kvminski/watchlist/issues"
   },
-  "homepage": "https://github.com/kvminski/tv-series-app#readme",
+  "homepage": "https://github.com/kvminski/watchlist#readme",
   "private": true,
   "dependencies": {
     "csv-parse": "^7.0.3",

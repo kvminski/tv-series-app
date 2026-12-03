@@ -15,7 +15,7 @@ app.disable('x-powered-by');
 app.get('/api/health', (req, res) => {
     res.status(200).json({
         status: 'ok',
-        service: 'tv-series-api',
+        service: 'watchlist-api',
     });
 });
 

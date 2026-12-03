@@ -4,12 +4,15 @@ function Sidebar() {
     return (
         <aside className="sidebar">
             <div className="sidebar-brand">
-                <span className="sidebar-brand-icon">
-                    TV
+                <span
+                    className="sidebar-brand-icon"
+                    aria-hidden="true"
+                >
+                    w
                 </span>
 
                 <span className="sidebar-brand-name">
-                    TV Series
+                    watchlist.pl
                 </span>
             </div>
 
@@ -31,7 +34,7 @@ function Sidebar() {
             </nav>
 
             <footer className="sidebar-footer">
-                <span>TV Series App</span>
+                <span>watchlist.pl</span>
 
                 <span>Development version</span>
             </footer>

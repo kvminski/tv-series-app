@@ -1,7 +1,7 @@
 
 import assert from 'node:assert/strict';
 
-const TEST_DATABASE = 'tv_series_sync_test';
+const TEST_DATABASE = 'watchlist_sync_test';
 
 export async function verifyTestDatabase(client) {
     const result = await client.query(`
