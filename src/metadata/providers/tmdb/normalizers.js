@@ -91,6 +91,31 @@ function normalizeObjectPropertyArray(
     );
 }
 
+export function normalizeRating(value) {
+    if (
+        typeof value !== "number" ||
+        !Number.isFinite(value) ||
+        value < 0 ||
+        value > 10
+    ) {
+        return null;
+    }
+
+    return value;
+}
+
+export function normalizeVoteCount(value) {
+    if (
+        !Number.isSafeInteger(value) ||
+        value < 0 ||
+        value > 2147483647
+    ) {
+        return null;
+    }
+
+    return value;
+}
+
 export function normalizeSeries(data) {
     if (
         data === null ||
@@ -170,6 +195,13 @@ export function normalizeSeries(data) {
             data.created_by,
             'name'
         ),
+
+        averageRating:
+            normalizeVoteCount(data.vote_count) > 0
+                ? normalizeRating(data.vote_average)
+                : null,
+
+        numVotes: normalizeVoteCount(data.vote_count),
 
         posterPath: normalizeText(data.poster_path),
         backdropPath: normalizeText(data.backdrop_path)
