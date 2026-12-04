@@ -30,11 +30,41 @@ export function errorHandler(error, req, res, next) {
         return next(error);
     }
 
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.removeHeader("ETag");
+    res.removeHeader("Last-Modified");
+
+
     if (error instanceof ApiError) {
         return res.status(error.statusCode).json({
             error: {
                 code: error.code,
                 message: error.message,
+            },
+        });
+    }
+
+    if (
+        error instanceof URIError &&
+        error.status === 400
+    ) {
+        return res.status(400).json({
+            error: {
+                code: 'INVALID_URL',
+                message: 'Invalid URL encoding.',
+            },
+        });
+    }
+
+    if (
+        error.status === 416 &&
+        req.originalUrl.startsWith('/artwork/')
+    ) {
+        return res.status(416).json({
+            error: {
+                code: 'INVALID_RANGE',
+                message: 'Requested byte range is not satisfiable.',
             },
         });
     }

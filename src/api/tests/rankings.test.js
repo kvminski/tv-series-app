@@ -1,3 +1,5 @@
+process.env.METADATA_DISPLAY_PROVIDER = "tmdb";
+
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -57,6 +59,10 @@ function createRankingItem(rank) {
         popularity_bonus: 0.5,
         length_bonus: 0.2,
         ranking_score: 9.5,
+        metadata: null,
+        artwork: {
+            poster: null,
+        },
     };
 }
 
@@ -65,6 +71,10 @@ function mockRankingQuery(t, totalCount = 250) {
         pool,
         'query',
         async (sql, parameters) => {
+            if (sql.includes("FROM series_provider_mappings m")) {
+                return { rows: [] };
+            }
+
             const [, , , limit, offset] = parameters;
 
             const count = Math.max(
@@ -148,7 +158,7 @@ test('Ranking uses default pagination', async (t) => {
     assert.equal(data.items[0].rank, 1);
     assert.equal(data.items.at(-1).rank, 50);
 
-    assert.equal(query.mock.callCount(), 1);
+    assert.equal(query.mock.callCount(), 2);
 
     assert.deepEqual(
         query.mock.calls[0].arguments[1],
@@ -262,7 +272,7 @@ for (const preset of presets) {
         assert.equal(data.ranking, preset.id);
         assert.equal(data.items.length, 1);
 
-        assert.equal(query.mock.callCount(), 1);
+        assert.equal(query.mock.callCount(), 2);
 
         assert.deepEqual(
             query.mock.calls[0].arguments[1],
@@ -277,7 +287,10 @@ test('Ranking preserves large identifiers as strings', async (t) => {
         id: '9007199254740993',
     };
 
-    t.mock.method(pool, 'query', async () => ({
+    t.mock.method(pool, 'query', async (sql) => ({
+        ...(sql.includes("FROM series_provider_mappings m")
+            ? { rows: [] }
+            : {
         rows: [
             {
                 population_count: '1',
@@ -288,6 +301,7 @@ test('Ranking preserves large identifiers as strings', async (t) => {
                 items: [item],
             },
         ],
+            }),
     }));
 
     const data = await requestRanking(
@@ -306,7 +320,10 @@ test('Ranking preserves large identifiers as strings', async (t) => {
 });
 
 test('Ranking handles an empty population', async (t) => {
-    t.mock.method(pool, 'query', async () => ({
+    t.mock.method(pool, 'query', async (sql) => ({
+        ...(sql.includes("FROM series_provider_mappings m")
+            ? { rows: [] }
+            : {
         rows: [
             {
                 population_count: '0',
@@ -316,6 +333,7 @@ test('Ranking handles an empty population', async (t) => {
                 items: [],
             },
         ],
+            }),
     }));
 
     const data = await requestRanking('overall');

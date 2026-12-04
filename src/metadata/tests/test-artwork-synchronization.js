@@ -1,3 +1,4 @@
+import { verifyMetadataApi } from "../../api/tests/database-integration.js";
 import { persistDownloadedArtwork } from "../artwork/synchronization/persistence.js";
 import { createArtworkSyncConfig } from "../artwork/synchronization/config.js";
 import { prepareArtworkSynchronization } from "../artwork/synchronization/index.js";
@@ -363,6 +364,14 @@ try {
         1
     );
     pass("Database references share one physical file");
+
+
+    passed += await verifyMetadataApi({
+        client,
+        imdbId: source.imdbId,
+        directory,
+        buffer,
+    });
 
     const path = join(directory, references[0].storage_path);
 

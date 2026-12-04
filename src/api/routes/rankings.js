@@ -8,6 +8,8 @@ import {
 import { getRanking } from '../../ranking/queries.js';
 import { ApiError } from '../errors.js';
 
+import { enrichRanking } from "../queries/ranking-metadata.js";
+
 const router = Router();
 
 function parseIntegerParameter(value, name, defaultValue) {
@@ -89,7 +91,9 @@ router.get('/:ranking', async (req, res) => {
         offset,
     });
 
-    return res.status(200).json(result);
+    const enriched = await enrichRanking(result);
+
+    return res.status(200).json(enriched);
 });
 
 export default router;

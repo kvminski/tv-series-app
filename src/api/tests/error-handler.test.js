@@ -14,6 +14,18 @@ function createMockResponse() {
         statusCode: null,
         body: null,
 
+        headers: new Map(),
+
+        setHeader(name, value) {
+            this.headers.set(name.toLowerCase(), value);
+            return this;
+        },
+
+        removeHeader(name) {
+            this.headers.delete(name.toLowerCase());
+        },
+
+
         status(statusCode) {
             this.statusCode = statusCode;
             return this;
@@ -178,4 +190,98 @@ test('errorHandler delegates when headers have already been sent', () => {
     assert.equal(forwardedError, error);
     assert.equal(response.statusCode, null);
     assert.equal(response.body, null);
+});
+
+test("errorHandler disables caching for errors", () => {
+    const response = createMockResponse();
+
+    errorHandler(
+        new ApiError(404, "NOT_FOUND", "Not found."),
+        {},
+        response,
+        () => assert.fail("Unexpected next()")
+    );
+
+    assert.equal(response.statusCode, 404);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(
+        response.headers.get("content-type"),
+        "application/json; charset=utf-8"
+    );
+});
+
+test("errorHandler returns 400 for malformed URL encoding", () => {
+    const response = createMockResponse();
+
+    const error = new URIError("Failed to decode parameter");
+    error.status = 400;
+
+    errorHandler(error, {}, response, () => {
+        assert.fail("Unexpected next()");
+    });
+
+    assert.equal(response.statusCode, 400);
+
+    assert.deepEqual(response.body, {
+        error: {
+            code: "INVALID_URL",
+            message: "Invalid URL encoding.",
+        },
+    });
+});
+
+test("errorHandler returns JSON for invalid artwork ranges", () => {
+    const response = createMockResponse();
+
+    response.setHeader("Content-Type", "image/webp");
+    response.setHeader("Cache-Control", "public, immutable");
+    response.setHeader("ETag", "old-image-etag");
+    response.setHeader("Last-Modified", "old-image-date");
+    response.setHeader("Content-Range", "bytes */31682");
+
+    const error = new Error("Range not satisfiable");
+    error.status = 416;
+
+    errorHandler(
+        error,
+        { originalUrl: "/artwork/tmdb/77/example.webp" },
+        response,
+        () => assert.fail("Unexpected next()")
+    );
+
+    assert.equal(response.statusCode, 416);
+    assert.equal(response.body.error.code, "INVALID_RANGE");
+    assert.equal(response.headers.get("cache-control"), "no-store");
+
+    assert.equal(
+        response.headers.get("content-type"),
+        "application/json; charset=utf-8"
+    );
+
+    assert.equal(response.headers.has("etag"), false);
+    assert.equal(response.headers.has("last-modified"), false);
+
+    assert.equal(
+        response.headers.get("content-range"),
+        "bytes */31682"
+    );
+});
+
+test("errorHandler preserves headers when response has started", () => {
+    const response = createMockResponse();
+
+    response.headersSent = true;
+    response.setHeader("Content-Type", "image/webp");
+
+    const error = new Error("Interrupted response");
+
+    let forwarded;
+
+    errorHandler(error, {}, response, received => {
+        forwarded = received;
+    });
+
+    assert.equal(forwarded, error);
+    assert.equal(response.headers.get("content-type"), "image/webp");
+    assert.equal(response.headers.has("cache-control"), false);
 });
