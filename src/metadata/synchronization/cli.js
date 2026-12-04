@@ -96,6 +96,8 @@ Options:
             processed: run.processed_count,
             failed: run.failed_count,
             apiRequests: run.api_request_count,
+            artworkRequests: run.artwork_request_count,
+            downloadedBytes: run.downloaded_bytes,
         })));
 
         return;
