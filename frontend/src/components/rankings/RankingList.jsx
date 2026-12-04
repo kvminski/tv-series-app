@@ -6,6 +6,7 @@ function RankingList({ items }) {
     return (
         <ol
             className="ranking-list"
+            role="list"
             aria-label="TV series ranking"
         >
             {items.map((item) => (

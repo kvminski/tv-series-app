@@ -1,3 +1,5 @@
+import { MemoryRouter } from 'react-router-dom';
+
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -14,6 +16,7 @@ function renderRankingItem(overrides = {}) {
         <ol>
             <RankingItem item={item} />
         </ol>,
+        { wrapper: MemoryRouter },
     );
 }
 
@@ -210,4 +213,147 @@ describe('RankingItem', () => {
             ).not.toHaveClass('ranking-item-position-top');
         },
     );
+});
+
+describe('RankingItem artwork and metadata', () => {
+    it('ITEM-21: displays the locally stored poster', () => {
+        const { container } = renderRankingItem({
+            artwork: {
+                poster: {
+                    url: '/api/artwork/example.webp',
+                    width: 342,
+                    height: 513,
+                },
+            },
+        });
+
+        const image = container.querySelector(
+            '.ranking-item-artwork img',
+        );
+
+        expect(image).toBeInTheDocument();
+
+        expect(image).toHaveAttribute(
+            'src',
+            '/api/artwork/example.webp',
+        );
+
+        expect(image).toHaveAttribute('alt', '');
+        expect(image).toHaveAttribute('loading', 'lazy');
+    });
+
+    it('ITEM-22: displays a placeholder without artwork', () => {
+        const { container } = renderRankingItem();
+
+        expect(
+            container.querySelector('.artwork__placeholder'),
+        ).toBeInTheDocument();
+    });
+
+    it('ITEM-23: supports a null poster', () => {
+        const { container } = renderRankingItem({
+            artwork: {
+                poster: null,
+            },
+        });
+
+        expect(
+            container.querySelector('.artwork__placeholder'),
+        ).toBeInTheDocument();
+    });
+
+    it('ITEM-24: displays the TMDB rating', () => {
+        renderRankingItem({
+            metadata: {
+                provider: 'tmdb',
+                rating: {
+                    averageRating: 8.86,
+                    numVotes: 15000,
+                },
+            },
+        });
+
+        expect(
+            screen.getByText('8.9'),
+        ).toBeInTheDocument();
+
+        expect(
+            screen.getByText('TMDB'),
+        ).toBeInTheDocument();
+    });
+
+    it('ITEM-25: handles missing metadata', () => {
+        renderRankingItem({
+            metadata: null,
+        });
+
+        expect(
+            screen.getByText('—'),
+        ).toBeInTheDocument();
+    });
+
+    it('ITEM-26: handles missing TMDB rating', () => {
+        renderRankingItem({
+            metadata: {
+                provider: 'tmdb',
+                rating: null,
+            },
+        });
+
+        expect(
+            screen.getByText('—'),
+        ).toBeInTheDocument();
+    });
+
+    it('ITEM-27: preserves a zero TMDB rating', () => {
+        renderRankingItem({
+            metadata: {
+                provider: 'tmdb',
+                rating: {
+                    averageRating: 0,
+                    numVotes: 0,
+                },
+            },
+        });
+
+        expect(
+            screen.getByText('0.0'),
+        ).toBeInTheDocument();
+    });
+
+    it('ITEM-28: does not label another provider as TMDB', () => {
+        renderRankingItem({
+            metadata: {
+                provider: 'other',
+                rating: {
+                    averageRating: 8.8,
+                    numVotes: 100,
+                },
+            },
+        });
+
+        expect(
+            screen.getByText('—'),
+        ).toBeInTheDocument();
+
+        expect(
+            screen.queryByText('8.8'),
+        ).not.toBeInTheDocument();
+    });
+
+    it('ITEM-29: handles an invalid TMDB rating', () => {
+        renderRankingItem({
+            metadata: {
+                provider: 'tmdb',
+                rating: {
+                    averageRating: 'invalid',
+                    numVotes: 100,
+                },
+            },
+        });
+
+        expect(
+            screen.getByText('—'),
+        ).toBeInTheDocument();
+    });
 });

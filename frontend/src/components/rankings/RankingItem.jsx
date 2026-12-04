@@ -1,30 +1,18 @@
+import { Link, useLocation } from 'react-router-dom';
+
+import Artwork from "../artwork/Artwork.jsx";
+import { formatCount, formatYears } from "../../utils/formatSeries.js";
+
 import './RankingItem.css';
 
-const numberFormatter = new Intl.NumberFormat('en-US');
-
-function formatYears(startYear, endYear) {
-    if (startYear === null) {
-        return 'Unknown year';
-    }
-
-    if (endYear === null) {
-        return `${startYear} –`;
-    }
-
-    if (startYear === endYear) {
-        return String(startYear);
-    }
-
-    return `${startYear} – ${endYear}`;
-}
-
-function formatCount(count, label) {
-    const formattedCount = numberFormatter.format(count);
-
-    return `${formattedCount} ${label}${count === 1 ? '' : 's'}`;
-}
-
 function RankingItem({ item }) {
+    const { search } = useLocation();
+    const tmdbRating = item.metadata?.provider === "tmdb"
+        ? item.metadata.rating?.averageRating
+        : null;
+
+    const hasTmdbRating = Number.isFinite(tmdbRating);
+
     const isTopThree = item.rank >= 1 && item.rank <= 3;
 
     const positionClassName = isTopThree
@@ -37,9 +25,22 @@ function RankingItem({ item }) {
                 #{item.rank}
             </div>
 
+            <div className="ranking-item-artwork">
+                <Artwork
+                    artwork={item.artwork?.poster}
+                    variant="poster"
+                />
+            </div>
+
             <div className="ranking-item-details">
                 <h3 className="ranking-item-title">
-                    {item.primary_title}
+                    <Link
+                        className="app-route-link"
+                        to={`/series/${encodeURIComponent(item.imdb_id)}`}
+                        state={{ rankingSearch: search }}
+                    >
+                        {item.primary_title}
+                    </Link>
                 </h3>
 
                 <div className="ranking-item-years">
@@ -72,6 +73,16 @@ function RankingItem({ item }) {
 
                 <span className="ranking-item-metric-label">
                     IMDb
+                </span>
+            </div>
+
+            <div className="ranking-item-metric ranking-item-metric-tmdb">
+                <span className="ranking-item-tmdb">
+                    {hasTmdbRating ? tmdbRating.toFixed(1) : "—"}
+                </span>
+
+                <span className="ranking-item-metric-label">
+                    TMDB
                 </span>
             </div>
 

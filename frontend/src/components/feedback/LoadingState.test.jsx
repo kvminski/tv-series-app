@@ -90,4 +90,13 @@ describe('LoadingState', () => {
             container.querySelectorAll('.loading-state-item'),
         ).toHaveLength(7);
     });
+
+    it('announces a compact loading message without rendering ranking skeletons', () => {
+        const { container } = render(
+            <LoadingState count={0} label="Loading episodes" message="Loading episodes…" />,
+        );
+
+        expect(screen.getByRole('status', { name: 'Loading episodes' })).toHaveTextContent('Loading episodes…');
+        expect(container.querySelector('.loading-state-list')).not.toBeInTheDocument();
+    });
 });

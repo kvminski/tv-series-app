@@ -1,19 +1,13 @@
+import { NavLink } from 'react-router-dom';
+
+import Brand from "../brand/Brand.jsx";
 import './Sidebar.css';
 
 function Sidebar() {
     return (
         <aside className="sidebar">
             <div className="sidebar-brand">
-                <span
-                    className="sidebar-brand-icon"
-                    aria-hidden="true"
-                >
-                    w
-                </span>
-
-                <span className="sidebar-brand-name">
-                    watchlist.pl
-                </span>
+                <Brand />
             </div>
 
             <nav
@@ -24,13 +18,13 @@ function Sidebar() {
                     Explore
                 </span>
 
-                <a
-                    className="sidebar-link sidebar-link-active"
-                    href="/"
-                    aria-current="page"
-                >
+                <NavLink className="sidebar-link" to="/" end>
                     Rankings
-                </a>
+                </NavLink>
+
+                <NavLink className="sidebar-link" to="/about" end>
+                    About
+                </NavLink>
             </nav>
 
             <footer className="sidebar-footer">

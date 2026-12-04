@@ -1,3 +1,5 @@
+import { MemoryRouter } from 'react-router-dom';
+
 import {
     act,
     render,
@@ -68,7 +70,7 @@ async function renderLoadedApp() {
         mockRankingResponse(),
     );
 
-    const result = render(<App />);
+    const result = render(<App />, { wrapper: MemoryRouter });
 
     await screen.findByRole('list', {
         name: 'TV series ranking',
@@ -147,7 +149,7 @@ describe('App integration', () => {
             deferred.promise,
         );
 
-        render(<App />);
+        render(<App />, { wrapper: MemoryRouter });
 
         expect(
             screen.getByRole('status', {
@@ -173,7 +175,7 @@ describe('App integration', () => {
             deferred.promise,
         );
 
-        render(<App />);
+        render(<App />, { wrapper: MemoryRouter });
 
         expect(
             screen.getByRole('status', {
@@ -220,7 +222,7 @@ describe('App integration', () => {
             ),
         );
 
-        render(<App />);
+        render(<App />, { wrapper: MemoryRouter });
 
         expect(
             await screen.findByText('8,905 titles'),
@@ -232,7 +234,7 @@ describe('App integration', () => {
             createRankingResponse(),
         );
 
-        render(<App />);
+        render(<App />, { wrapper: MemoryRouter });
 
         expect(
             await screen.findByRole('heading', {

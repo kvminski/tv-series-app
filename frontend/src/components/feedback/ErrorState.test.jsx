@@ -147,4 +147,13 @@ describe('ErrorState', () => {
             ),
         ).not.toBeInTheDocument();
     });
+
+    it('announces a compact error with a contextual heading', () => {
+        render(<ErrorState compact heading="h3" title="Unable to load seasons" onRetry={vi.fn()} />);
+
+        const alert = screen.getByRole('alert');
+        expect(alert).toHaveClass('feedback-state-compact');
+        expect(screen.getByRole('heading', { name: 'Unable to load seasons', level: 3 })).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+    });
 });

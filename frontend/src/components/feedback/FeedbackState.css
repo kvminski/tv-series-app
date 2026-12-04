@@ -114,3 +114,28 @@
         transition: none;
     }
 }
+.feedback-state-message {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.feedback-state-compact {
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-height: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-small);
+    text-align: start;
+}
+
+.feedback-state-compact .feedback-state-icon {
+    display: none;
+}
+
+.feedback-state-compact .feedback-state-title {
+    font-size: var(--font-size-md);
+}
+
+.feedback-state-compact .feedback-state-button {
+    margin-top: 0;
+}

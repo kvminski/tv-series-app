@@ -1,3 +1,5 @@
+import { MemoryRouter } from 'react-router-dom';
+
 import {
     act,
     render,
@@ -105,7 +107,7 @@ async function renderLoadedApp() {
         mockRankingResponse(),
     );
 
-    const result = render(<App />);
+    const result = render(<App />, { wrapper: MemoryRouter });
 
     await screen.findByRole('list', {
         name: 'TV series ranking',
@@ -121,7 +123,7 @@ async function renderFailedApp(
         new Error(message),
     );
 
-    const result = render(<App />);
+    const result = render(<App />, { wrapper: MemoryRouter });
 
     await screen.findByRole('alert');
 
@@ -171,7 +173,7 @@ describe('App lifecycle integration', () => {
             deferred.promise,
         );
 
-        render(<App />);
+        render(<App />, { wrapper: MemoryRouter });
 
         expect(
             getLoadingState(),
@@ -345,7 +347,7 @@ describe('App lifecycle integration', () => {
             }),
         );
 
-        render(<App />);
+        render(<App />, { wrapper: MemoryRouter });
 
         expect(
             await screen.findByRole('heading', {
@@ -376,7 +378,7 @@ describe('App lifecycle integration', () => {
             }),
         );
 
-        render(<App />);
+        render(<App />, { wrapper: MemoryRouter });
 
         await screen.findByRole('heading', {
             name: 'No results',
@@ -479,6 +481,22 @@ describe('App lifecycle integration', () => {
         ).not.toBeInTheDocument();
     });
 
+    it('retries an unavailable first page without offering a no-op navigation action', async () => {
+        const user = userEvent.setup();
+        getRanking.mockResolvedValueOnce(mockRankingResponse({ totalCount: 50, items: [] }));
+        render(<App />, { wrapper: MemoryRouter });
+
+        expect(await screen.findByRole('heading', { name: 'Page unavailable' })).toBeVisible();
+        expect(screen.queryByRole('button', { name: 'Back to first page' })).not.toBeInTheDocument();
+
+        getRanking.mockResolvedValueOnce(mockRankingResponse({ totalCount: 50 }));
+        await user.click(getButton('Try again'));
+
+        expect(await screen.findByText('Page 1 / 1')).toBeVisible();
+        expectRankingRequest('overall', 0);
+        expect(getRanking).toHaveBeenCalledTimes(2);
+    });
+
     it('APP-31: preserves the ranking category and page when retrying', async () => {
         const user = userEvent.setup();
 
@@ -549,7 +567,7 @@ describe('App lifecycle integration', () => {
             deferred.promise,
         );
 
-        render(<App />);
+        render(<App />, { wrapper: MemoryRouter });
 
         const previousSignal =
             getRanking.mock.calls[0][1].signal;
@@ -621,7 +639,7 @@ describe('App lifecycle integration', () => {
             deferred.promise,
         );
 
-        const { unmount } = render(<App />);
+        const { unmount } = render(<App />, { wrapper: MemoryRouter });
 
         const signal =
             getRanking.mock.calls[0][1].signal;
@@ -647,7 +665,7 @@ describe('App lifecycle integration', () => {
             previousRequest.promise,
         );
 
-        render(<App />);
+        render(<App />, { wrapper: MemoryRouter });
 
         getRanking.mockResolvedValueOnce(
             mockRankingResponse({
@@ -708,7 +726,7 @@ describe('App lifecycle integration', () => {
             previousRequest.promise,
         );
 
-        render(<App />);
+        render(<App />, { wrapper: MemoryRouter });
 
         getRanking.mockResolvedValueOnce(
             mockRankingResponse({
@@ -767,7 +785,7 @@ describe('App lifecycle integration', () => {
             },
         );
 
-        render(<App />);
+        render(<App />, { wrapper: MemoryRouter });
 
         const currentRequest = createDeferredPromise();
 
@@ -818,7 +836,7 @@ describe('App lifecycle integration', () => {
             .mockReturnValueOnce(secondRequest.promise)
             .mockReturnValueOnce(thirdRequest.promise);
 
-        render(<App />);
+        render(<App />, { wrapper: MemoryRouter });
 
         await user.click(
             getButton('TV Series'),

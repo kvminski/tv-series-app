@@ -1,0 +1,57 @@
+.season-episodes {
+    grid-column: 1 / -1;
+}
+
+.season-episodes-toggle {
+    min-height: 44px;
+    padding-inline: var(--space-4);
+    color: var(--color-accent);
+    background-color: var(--color-background);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-small);
+    font-weight: var(--font-weight-semibold);
+}
+
+.season-episodes-toggle:hover {
+    background-color: var(--color-surface-hover);
+}
+
+.season-episodes > div:not([hidden]) {
+    margin-top: var(--space-3);
+}
+
+.episode-list {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.episode-row {
+    display: grid;
+    grid-template-columns: minmax(0, 144px) minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: start;
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+}
+
+.episode-content h4,
+.episode-overview {
+    margin: 0;
+}
+
+.episode-overview {
+    margin-top: var(--space-2);
+}
+
+@media (max-width: 480px) {
+    .episode-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .episode-row > .artwork {
+        max-width: 144px;
+    }
+}

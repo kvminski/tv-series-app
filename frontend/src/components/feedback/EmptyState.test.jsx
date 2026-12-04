@@ -215,4 +215,13 @@ describe('EmptyState', () => {
 
         expect(onAction).not.toHaveBeenCalled();
     });
+
+    it('announces a compact empty state with a contextual heading and no description', () => {
+        render(<EmptyState compact heading="h4" title="No episode details available." description={null} />);
+
+        const status = screen.getByRole('status');
+        expect(status).toHaveTextContent('No episode details available.');
+        expect(screen.getByRole('heading', { name: 'No episode details available.', level: 4 })).toBeVisible();
+        expect(screen.queryByText('No TV series found in this ranking.')).not.toBeInTheDocument();
+    });
 });

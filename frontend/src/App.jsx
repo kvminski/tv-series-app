@@ -1,166 +1,74 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { Link, Route, Routes, useLocation, useParams } from 'react-router-dom';
 
+import AboutPage from './AboutPage.jsx';
 import Sidebar from './components/layout/Sidebar.jsx';
 import PageHeader from './components/layout/PageHeader.jsx';
-import RankingList from './components/rankings/RankingList.jsx';
-import RankingTabs from './components/rankings/RankingTabs.jsx';
-import RankingPagination from './components/rankings/RankingPagination.jsx';
-
-import LoadingState from './components/feedback/LoadingState.jsx';
-import ErrorState from './components/feedback/ErrorState.jsx';
-import EmptyState from './components/feedback/EmptyState.jsx';
-
-import { getRanking } from './api/rankings.js';
-
-import {
-    DEFAULT_RANKING,
-    RANKING_CATEGORIES,
-    RANKING_PAGE_SIZE,
-} from './config/rankings.js';
+import SeriesDetailsPage from './SeriesDetailsPage.jsx';
+import RankingsPage from './RankingsPage.jsx';
 
 import './App.css';
 
-function App() {
-    const [activeRanking, setActiveRanking] = useState(DEFAULT_RANKING);
-    const [page, setPage] = useState(1);
-    const [ranking, setRanking] = useState(null);
-    const [error, setError] = useState(null);
-    const [retryCount, setRetryCount] = useState(0);
-
-    const activeCategory = RANKING_CATEGORIES.find(
-        (category) => category.id === activeRanking,
+function NotFoundPage() {
+    return (
+        <>
+            <PageHeader title="Page Not Found" />
+            <Link className="app-route-link" to="/">Back to rankings</Link>
+        </>
     );
+}
 
-    function handleRankingChange(rankingId) {
-        if (rankingId === activeRanking) {
-            return;
-        }
+function SeriesDestination() {
+    const { imdbId } = useParams();
+    const { state } = useLocation();
 
-        setRanking(null);
-        setError(null);
-        setPage(1);
-        setActiveRanking(rankingId);
+    if (!/^tt[0-9]{7,20}$/.test(imdbId)) {
+        return <NotFoundPage />;
     }
 
-    function handlePageChange(nextPage) {
-        if (ranking === null) {
-            return;
-        }
+    return (
+        <SeriesDetailsPage
+            key={imdbId}
+            imdbId={imdbId}
+            rankingSearch={state?.rankingSearch}
+        />
+    );
+}
 
-        const totalPages = Math.ceil(
-            ranking.totalCount / RANKING_PAGE_SIZE,
-        );
-
-        if (
-            !Number.isSafeInteger(nextPage)
-            || nextPage < 1
-            || nextPage > totalPages
-            || nextPage === page
-        ) {
-            return;
-        }
-
-        setRanking(null);
-        setError(null);
-        setPage(nextPage);
-
-        window.scrollTo({
-            top: 0,
-            behavior: 'instant',
-        });
-    }
-
-    function handleRetry() {
-        setRanking(null);
-        setError(null);
-        setRetryCount((previousCount) => previousCount + 1);
-    }
+function App() {
+    const { pathname } = useLocation();
+    const previousPathname = useRef(pathname);
+    const main = useRef(null);
 
     useEffect(() => {
-        const controller = new AbortController();
-
-        async function loadRanking() {
-            try {
-                const data = await getRanking(activeRanking, {
-                    limit: RANKING_PAGE_SIZE,
-                    offset: (page - 1) * RANKING_PAGE_SIZE,
-                    signal: controller.signal,
-                });
-
-                if (!controller.signal.aborted) {
-                    setRanking(data);
-                }
-
-            } catch (error) {
-                if (!controller.signal.aborted) {
-                    setError(error);
-                }
-            }
+        if (previousPathname.current !== pathname) {
+            previousPathname.current = pathname;
+            main.current.focus();
         }
-
-        loadRanking();
-
-        return () => {
-            controller.abort();
-        };
-    }, [activeRanking, page, retryCount]);
+    }, [pathname]);
 
     return (
         <div className="app">
+            <a
+                className="skip-link"
+                href="#main-content"
+                onClick={(event) => {
+                    event.preventDefault();
+                    main.current.focus();
+                }}
+            >
+                Skip to main content
+            </a>
             <Sidebar />
 
-            <main className="app-main">
+            <main className="app-main" id="main-content" ref={main} tabIndex={-1}>
                 <div className="app-content">
-                    <PageHeader
-                        section="Explore"
-                        title="TV Series Rankings"
-                        description="Discover the highest-ranked television series."
-                    />
-
-                    <RankingTabs
-                        activeRanking={activeRanking}
-                        onRankingChange={handleRankingChange}
-                    />
-
-                    {error ? (
-                        <ErrorState
-                            error={error}
-                            onRetry={handleRetry}
-                        />
-                    ) : ranking === null ? (
-                        <LoadingState />
-                    ) : ranking.totalCount === 0 ? (
-                        <EmptyState />
-                    ) : ranking.items.length === 0 ? (
-                        <EmptyState
-                            title="Page unavailable"
-                            description="This ranking page is no longer available."
-                            actionLabel="Back to first page"
-                            onAction={() => handlePageChange(1)}
-                        />
-                    ) : (
-                        <section aria-labelledby="ranking-heading">
-                            <div className="ranking-heading">
-                                <h2 id="ranking-heading">
-                                    {activeCategory.title}
-                                </h2>
-
-                                <span className="ranking-count">
-                                    {ranking.totalCount.toLocaleString('en-US')}
-                                    {' '}titles
-                                </span>
-                            </div>
-
-                            <RankingList items={ranking.items} />
-
-                            <RankingPagination
-                                page={page}
-                                pageSize={RANKING_PAGE_SIZE}
-                                totalCount={ranking.totalCount}
-                                onPageChange={handlePageChange}
-                            />
-                        </section>
-                    )}
+                    <Routes>
+                        <Route path="/" element={<RankingsPage />} />
+                        <Route path="/about" element={<AboutPage />} />
+                        <Route path="/series/:imdbId" element={<SeriesDestination />} />
+                        <Route path="*" element={<NotFoundPage />} />
+                    </Routes>
                 </div>
             </main>
         </div>

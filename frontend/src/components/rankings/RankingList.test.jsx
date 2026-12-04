@@ -1,3 +1,5 @@
+import { MemoryRouter } from 'react-router-dom';
+
 import {
     render,
     screen,
@@ -17,6 +19,7 @@ describe('RankingList', () => {
     it('LIST-01: renders an accessible ordered ranking list', () => {
         render(
             <RankingList items={createRankingItems()} />,
+            { wrapper: MemoryRouter },
         );
 
         const list = screen.getByRole('list', {
@@ -30,6 +33,7 @@ describe('RankingList', () => {
     it('LIST-02: renders the correct number of ranking items', () => {
         render(
             <RankingList items={createRankingItems()} />,
+            { wrapper: MemoryRouter },
         );
 
         expect(
@@ -40,6 +44,7 @@ describe('RankingList', () => {
     it('LIST-03: displays all series titles', () => {
         render(
             <RankingList items={createRankingItems()} />,
+            { wrapper: MemoryRouter },
         );
 
         expect(
@@ -66,6 +71,7 @@ describe('RankingList', () => {
 
         render(
             <RankingList items={items} />,
+            { wrapper: MemoryRouter },
         );
 
         const listItems = screen.getAllByRole('listitem');
@@ -84,6 +90,7 @@ describe('RankingList', () => {
     it('LIST-05: renders an empty list when no items are supplied', () => {
         render(
             <RankingList items={[]} />,
+            { wrapper: MemoryRouter },
         );
 
         expect(
@@ -100,6 +107,7 @@ describe('RankingList', () => {
     it('LIST-06: renders a list containing a single series', () => {
         render(
             <RankingList items={[createRankingItem()]} />,
+            { wrapper: MemoryRouter },
         );
 
         expect(
@@ -117,6 +125,7 @@ describe('RankingList', () => {
 
         render(
             <RankingList items={items} />,
+            { wrapper: MemoryRouter },
         );
 
         expect(

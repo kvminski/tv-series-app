@@ -1,9 +1,17 @@
 import './FeedbackState.css';
 
-function ErrorState({ error, onRetry }) {
+function ErrorState({
+    error,
+    onRetry,
+    title = 'Unable to load rankings',
+    heading: Heading = 'h2',
+    compact = false,
+}) {
     return (
         <section
-            className="feedback-state feedback-state-error"
+            className={compact
+                ? 'feedback-state feedback-state-error feedback-state-compact'
+                : 'feedback-state feedback-state-error'}
             role="alert"
         >
             <div
@@ -13,9 +21,9 @@ function ErrorState({ error, onRetry }) {
                 !
             </div>
 
-            <h2 className="feedback-state-title">
-                Unable to load rankings
-            </h2>
+            <Heading className="feedback-state-title">
+                {title}
+            </Heading>
 
             <p className="feedback-state-description">
                 {error?.message || 'An unexpected error occurred.'}

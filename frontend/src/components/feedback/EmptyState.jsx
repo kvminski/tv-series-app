@@ -5,9 +5,11 @@ function EmptyState({
     description = 'No TV series found in this ranking.',
     actionLabel,
     onAction,
+    heading: Heading = 'h2',
+    compact = false,
 }) {
     return (
-        <section className="feedback-state">
+        <section className={compact ? 'feedback-state feedback-state-compact' : 'feedback-state'}>
             <div
                 className="feedback-state-icon"
                 aria-hidden="true"
@@ -15,13 +17,10 @@ function EmptyState({
                 —
             </div>
 
-            <h2 className="feedback-state-title">
-                {title}
-            </h2>
-
-            <p className="feedback-state-description">
-                {description}
-            </p>
+            <div className="feedback-state-message" role="status">
+                <Heading className="feedback-state-title">{title}</Heading>
+                {description && <p className="feedback-state-description">{description}</p>}
+            </div>
 
             {actionLabel && onAction && (
                 <button

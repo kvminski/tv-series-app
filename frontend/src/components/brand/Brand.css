@@ -1,0 +1,38 @@
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    user-select: none;
+}
+
+.brand__icon {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    color: var(--color-accent);
+}
+
+.brand__name {
+    color: var(--color-text);
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.8px;
+    line-height: 1;
+}
+
+.brand__domain {
+    color: var(--color-accent);
+    font-weight: 400;
+}
+
+@media (max-width: 480px) {
+    .brand__icon {
+        width: 28px;
+        height: 28px;
+    }
+
+    .brand__name {
+        font-size: 21px;
+    }
+}

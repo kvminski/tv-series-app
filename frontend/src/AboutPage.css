@@ -1,0 +1,37 @@
+.about-credits {
+    display: grid;
+    justify-items: start;
+    overflow-wrap: anywhere;
+    gap: var(--space-3);
+    max-width: 640px;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+    background-color: var(--color-surface);
+}
+
+.about-credits + .about-credits {
+    margin-top: var(--space-4);
+}
+
+.about-credits h2,
+.about-credits p {
+    margin: 0;
+}
+
+.about-credits h2 {
+    font-size: var(--font-size-lg);
+}
+
+.about-credits-logo {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+
+.about-credits-logo img {
+    display: block;
+    width: 112px;
+    max-width: 100%;
+    height: auto;
+}

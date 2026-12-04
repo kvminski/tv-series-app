@@ -4,6 +4,7 @@ function PageHeader({
     section,
     title,
     description,
+    headingRef,
 }) {
     return (
         <header className="page-header">
@@ -13,7 +14,7 @@ function PageHeader({
                 </span>
             )}
 
-            <h1 className="page-header-title">
+            <h1 className="page-header-title" ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
                 {title}
             </h1>
 
